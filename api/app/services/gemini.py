@@ -25,24 +25,34 @@ def _extract_json(text: str) -> dict | list:
     return json.loads(payload)
 
 
-def _generate_fallback_recipes(ingredients: list[str], servings: int = 2, preference: str = "") -> dict:
+def _generate_fallback_recipes(
+    ingredients: list[str],
+    servings: int = 2,
+    preference: str = "",
+    max_time_minutes: int | None = None,
+    variation: int = 0,
+) -> dict:
     pref_clean = f" ({preference})" if preference else ""
     names = [re.sub(r"\s*\(.*?\)", "", item).strip() for item in ingredients]
     first_item = names[0] if names else "Rau củ tươi"
     second_item = names[1] if len(names) > 1 else "Gia vị thảo mộc"
     all_names = ", ".join(names)
 
-    return {
-        "recipes": [
+    cap = lambda mins: min(mins, max_time_minutes) if max_time_minutes else mins  # noqa: E731
+
+    sets = [
+        [
             {
                 "name": f"Món xào thanh đạm: {first_item} xào tỏi{pref_clean}",
-                "time_minutes": 15,
+                "time_minutes": cap(15),
                 "difficulty": "dễ",
+                "calories_per_serving": 290,
+                "macros": "Đạm ~14g · Tinh bột ~26g · Béo ~12g",
                 "used_ingredients": names[:3],
-                "extra_ingredients": ["Tỏi băm", "Dầu hào", "Hạt nêm", "Tiêu"],
+                "extra_ingredients": ["Tỏi Lý Sơn", "Dầu oliu extra virgin", "Nước mắm nhĩ"],
                 "steps": [
                     f"Sơ chế rửa sạch {all_names}, để ráo nước và cắt vừa ăn cho {servings} người.",
-                    "Làm nóng chảo với 1 thìa dầu ăn, phi thơm tỏi băm đến khi vàng dậy mùi.",
+                    "Làm nóng chảo với 1 thìa dầu oliu, phi thơm tỏi băm đến khi vàng dậy mùi.",
                     f"Cho {first_item} và các nguyên liệu vào đảo nhanh tay trên lửa lớn trong 3-5 phút.",
                     "Nêm nếm gia vị vừa khẩu vị, rắc tiêu và dọn ra đĩa thưởng thức nóng.",
                 ],
@@ -50,45 +60,115 @@ def _generate_fallback_recipes(ingredients: list[str], servings: int = 2, prefer
             },
             {
                 "name": f"Canh tươi ngọt thanh với {first_item}{pref_clean}",
-                "time_minutes": 20,
+                "time_minutes": cap(20),
                 "difficulty": "dễ",
+                "calories_per_serving": 210,
+                "macros": "Đạm ~12g · Tinh bột ~22g · Béo ~6g",
                 "used_ingredients": names[:2],
-                "extra_ingredients": ["Hành lá", "Nước dùng", "Gia vị cơ bản"],
+                "extra_ingredients": ["Hành tây", "Nước mắm nhĩ", "Hạt nêm"],
                 "steps": [
                     "Đun sôi 800ml nước dùng trong nồi sạch.",
-                    f"Thả {first_item} và các nguyên liệu kèm theo vào nấu chín vừa tới để giữ độ giòn và màu xanh tươi.",
-                    "Nêm một thìa nhỏ nước mắm và hạt nêm cho vừa miệng.",
-                    "Tắt bếp, thêm hành lá cắt khúc và múc ra tô canh ấm nóng.",
+                    f"Thả {first_item} và {second_item} vào nấu chín vừa tới để giữ độ giòn và màu xanh tươi.",
+                    "Nêm một thìa nhỏ nước mắm nhĩ cho vị ngọt thanh.",
+                    "Tắt bếp, thêm hành và múc ra tô canh ấm nóng.",
                 ],
-                "nutrition_note": "Giúp thanh nhiệt, bù nước và khoáng chất cho cơ thể sau ngày làm việc.",
+                "nutrition_note": "Giúp thanh nhiệt, bù nước và khoáng chất cho cơ thể.",
             },
             {
                 "name": f"Salad thực phẩm sạch trộn sốt dầu giấm{pref_clean}",
-                "time_minutes": 10,
+                "time_minutes": cap(10),
                 "difficulty": "dễ",
+                "calories_per_serving": 240,
+                "macros": "Đạm ~8g · Tinh bột ~18g · Béo ~14g",
                 "used_ingredients": names[:4],
-                "extra_ingredients": ["Dầu oliu", "Giấm táo", "Mật ong", "Muối hồng"],
+                "extra_ingredients": ["Dầu oliu extra virgin", "Mật ong hoa cà phê", "Giấm táo"],
                 "steps": [
                     f"Rửa sạch các nguyên liệu ({all_names}), ngâm nước muối loãng 5 phút rồi để thật ráo.",
                     "Pha nước sốt: 2 thìa dầu oliu, 1 thìa giấm táo, 1 thìa mật ong và một nhúm muối, khuấy đều.",
-                    "Cho tất cả rau quả vào tô lớn, rưới sốt và trộn nhẹ tay để không bị dập.",
+                    "Cho tất cả vào tô lớn, rưới sốt và trộn nhẹ tay.",
                     "Để ngấm 3 phút rồi bày ra đĩa ăn kèm.",
                 ],
-                "nutrition_note": "Giữ trọn vẹn enzyme sống và vitamin tự nhiên, rất tốt cho hệ tiêu hóa và vóc dáng.",
+                "nutrition_note": "Giữ trọn vẹn enzyme sống và vitamin tự nhiên, rất tốt cho hệ tiêu hóa.",
             },
         ],
+        [
+            {
+                "name": f"{first_item} hấp gừng thanh mát{pref_clean}",
+                "time_minutes": cap(15),
+                "difficulty": "dễ",
+                "calories_per_serving": 230,
+                "macros": "Đạm ~16g · Tinh bột ~20g · Béo ~7g",
+                "used_ingredients": names[:3],
+                "extra_ingredients": ["Tỏi Lý Sơn", "Nước mắm nhĩ", "Gừng tươi"],
+                "steps": [
+                    f"Rửa sạch {all_names}, thái miếng vừa ăn và xếp đều lên xửng hấp.",
+                    "Rắc vài sợi gừng và tỏi băm lên bề mặt để tăng hương thơm.",
+                    "Hấp cách thủy 6–8 phút trên lửa vừa để giữ trọn vị ngọt tự nhiên.",
+                    "Chấm cùng nước mắm pha tỏi ớt khi dùng nóng.",
+                ],
+                "nutrition_note": "Hạn chế tối đa dầu mỡ, bảo toàn vitamin tan trong nước.",
+            },
+            {
+                "name": f"Cơm trộn gạo lứt cùng {first_item} & {second_item}{pref_clean}",
+                "time_minutes": cap(25),
+                "difficulty": "vừa",
+                "calories_per_serving": 410,
+                "macros": "Đạm ~22g · Tinh bột ~48g · Béo ~11g",
+                "used_ingredients": names[:4],
+                "extra_ingredients": ["Gạo lứt huyết rồng", "Trứng gà đồi", "Dầu oliu extra virgin"],
+                "steps": [
+                    "Nấu sẵn cơm gạo lứt dẻo thơm.",
+                    f"Áp chảo nhanh {first_item} và {second_item} với 1 thìa dầu oliu.",
+                    "Chiên ốp la trứng gà đồi vừa chín tới.",
+                    "Xếp tất cả lên bát cơm nóng, rưới nhẹ nước tương và trộn đều.",
+                ],
+                "nutrition_note": "Cân bằng tinh bột chậm, chất xơ và protein cho bữa ăn đủ chất.",
+            },
+            {
+                "name": f"Nộm trộn chua ngọt từ {first_item}{pref_clean}",
+                "time_minutes": cap(12),
+                "difficulty": "dễ",
+                "calories_per_serving": 195,
+                "macros": "Đạm ~7g · Tinh bột ~24g · Béo ~6g",
+                "used_ingredients": names[:3],
+                "extra_ingredients": ["Hạt điều rang mộc", "Mật ong hoa cà phê", "Nước mắm nhĩ"],
+                "steps": [
+                    f"Sơ chế thái sợi hoặc cắt lát mỏng {all_names}.",
+                    "Pha nước trộn: 1 thìa nước mắm nhĩ, 1 thìa mật ong, 1 thìa nước cốt chanh và tỏi ớt.",
+                    "Trộn đều nguyên liệu với nước sốt trước khi ăn 5 phút.",
+                    "Rắc thêm hạt điều rang giã dập lên trên để tăng độ bùi.",
+                ],
+                "nutrition_note": "Ít calo, giàu chất chống oxy hóa và chất béo tốt từ hạt.",
+            },
+        ],
+    ]
+
+    chosen = sets[variation % len(sets)]
+    return {
+        "recipes": chosen,
         "model": "Thực đơn thông minh (Thêm GEMINI_API_KEY trong api/.env để gọi Gemini 2.0)",
     }
 
 
-async def suggest_recipes(ingredients: list[str], servings: int = 2, preference: str = "") -> dict:
+async def suggest_recipes(
+    ingredients: list[str],
+    servings: int = 2,
+    preference: str = "",
+    max_time_minutes: int | None = None,
+    variation: int = 0,
+) -> dict:
     if not settings.gemini_api_key or settings.gemini_api_key.strip() in ("", "your_api_key_here"):
-        return _generate_fallback_recipes(ingredients, servings, preference)
+        return _generate_fallback_recipes(ingredients, servings, preference, max_time_minutes, variation)
+
+    time_constraint = f"Thời gian nấu tối đa: {max_time_minutes} phút/món." if max_time_minutes else ""
+    variation_note = f"Hãy ưu tiên gợi ý các món khác biệt (lượt gợi ý #{variation + 1})." if variation > 0 else ""
 
     prompt = f"""Bạn là đầu bếp thực phẩm sạch Việt Nam.
 Nguyên liệu khách vừa mua: {", ".join(ingredients)}.
 Khẩu phần: {servings} người.
-Sở thích thêm: {preference or "không có"}.
+Sở thích / chế độ ăn: {preference or "không có"}.
+{time_constraint}
+{variation_note}
 
 Hãy gợi ý 3 món ăn ngon, thực tế, ưu tiên món Việt hoặc fusion nhẹ.
 Chỉ trả về JSON đúng schema:
@@ -98,6 +178,8 @@ Chỉ trả về JSON đúng schema:
       "name": "tên món",
       "time_minutes": 20,
       "difficulty": "dễ|vừa|khó",
+      "calories_per_serving": 320,
+      "macros": "Đạm ~18g · Tinh bột ~30g · Béo ~10g",
       "used_ingredients": ["..."],
       "extra_ingredients": ["..."],
       "steps": ["bước 1", "bước 2"],
@@ -121,7 +203,7 @@ Chỉ trả về JSON đúng schema:
                     url,
                     json={
                         "contents": [{"parts": [{"text": prompt}]}],
-                        "generationConfig": {"temperature": 0.7},
+                        "generationConfig": {"temperature": 0.85 if variation > 0 else 0.7},
                     },
                 )
                 if response.status_code >= 400:
@@ -139,6 +221,6 @@ Chỉ trả về JSON đúng schema:
                 continue
 
     # Nếu gọi Gemini bị lỗi (quota, kết nối mạng...), chuyển sang thực đơn thông minh dự phòng
-    fallback = _generate_fallback_recipes(ingredients, servings, preference)
+    fallback = _generate_fallback_recipes(ingredients, servings, preference, max_time_minutes, variation)
     fallback["model"] = f"Dự phòng thông minh (Lỗi kết nối Gemini: {last_error[:60] if last_error else 'Timeout'})"
     return fallback

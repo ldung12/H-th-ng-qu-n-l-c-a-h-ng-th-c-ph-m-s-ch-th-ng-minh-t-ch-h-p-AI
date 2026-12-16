@@ -74,6 +74,8 @@ interface Recipe {
   name: string;
   time_minutes: number;
   difficulty: string;
+  calories_per_serving?: number;
+  macros?: string;
   used_ingredients: string[];
   extra_ingredients: string[];
   steps: string[];
@@ -122,6 +124,9 @@ export default function CartPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const [servings, setServings] = useState(2);
   const [preference, setPreference] = useState("");
+  const [maxTimeMinutes, setMaxTimeMinutes] = useState<number | "">("");
+  const [recipeVariation, setRecipeVariation] = useState(0);
+  const [copiedRecipeName, setCopiedRecipeName] = useState("");
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [recipeModel, setRecipeModel] = useState("");
   const [suggestingRecipes, setSuggestingRecipes] = useState(false);
@@ -470,7 +475,7 @@ export default function CartPage() {
     }
   }
 
-  async function suggestRecipes() {
+  async function suggestRecipes(nextVariation = 0) {
     setSuggestingRecipes(true);
     setRecipeError("");
     try {
@@ -481,17 +486,52 @@ export default function CartPage() {
           ingredients: cartProducts.map((product) => `${product.name} (${cart[product.id]} ${product.unit})`),
           servings,
           preference: preference.trim(),
+          max_time_minutes: maxTimeMinutes === "" ? null : maxTimeMinutes,
+          variation: nextVariation,
         }),
       });
       if (!response.ok) throw new Error(await responseError(response));
       const result = await response.json() as { recipes: Recipe[]; model?: string };
       setRecipes(Array.isArray(result.recipes) ? result.recipes : []);
       setRecipeModel(result.model || "");
+      setRecipeVariation(nextVariation);
     } catch (reason: unknown) {
       setRecipeError(reason instanceof Error ? reason.message : "Chưa tạo được gợi ý món ăn.");
     } finally {
       setSuggestingRecipes(false);
     }
+  }
+
+  function addAllSuggestedProducts(items: Product[]) {
+    if (!items.length) return;
+    const next = { ...cart };
+    for (const p of items) {
+      if (p.stock > 0) next[p.id] = Math.min(p.stock, (next[p.id] ?? 0) + 1);
+    }
+    setCart(next);
+    setOrder(null);
+    setCouponPreview(null);
+    try {
+      localStorage.setItem("gm_cart", JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }
+
+  function copyRecipeText(recipe: Recipe) {
+    if (!navigator.clipboard) return;
+    const text = [
+      `🍽️ ${recipe.name} (${recipe.time_minutes} phút · ${recipe.difficulty})`,
+      recipe.calories_per_serving ? `🔥 ~${recipe.calories_per_serving} kcal/người${recipe.macros ? ` (${recipe.macros})` : ""}` : "",
+      `Nguyên liệu: ${[...(recipe.used_ingredients || []), ...(recipe.extra_ingredients || [])].join(", ")}`,
+      "Các bước:",
+      ...(recipe.steps || []).map((s, i) => `${i + 1}. ${s}`),
+      recipe.nutrition_note ? `💚 ${recipe.nutrition_note}` : "",
+    ].filter(Boolean).join("\n");
+    void navigator.clipboard.writeText(text).then(() => {
+      setCopiedRecipeName(recipe.name);
+      window.setTimeout(() => setCopiedRecipeName(""), 1800);
+    }).catch(() => undefined);
   }
 
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
@@ -681,18 +721,71 @@ export default function CartPage() {
               <Link className="cart-continue-link" href="/">← Tiếp tục mua sắm</Link>
 
               <details className="cart-recipe-details">
-                <summary>✨ Gợi ý món ăn từ giỏ hàng</summary>
+                <summary>✨ Đầu bếp AI gợi ý món ăn từ giỏ hàng</summary>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "10px 0 8px" }}>
+                  {[
+                    { label: "🥗 Eat Clean", value: "Eat Clean ít dầu mỡ" },
+                    { label: "💪 Giàu đạm", value: "Tăng cơ giàu đạm" },
+                    { label: "🍲 Cơm gia đình", value: "Bữa cơm gia đình Việt" },
+                    { label: "🥬 Ăn chay", value: "Ăn chay thanh đạm" },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      className={`btn-sm ${preference === preset.value ? "btn-primary" : "btn-secondary"}`}
+                      style={{ fontSize: 11, padding: "4px 9px" }}
+                      onClick={() => setPreference(preference === preset.value ? "" : preset.value)}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
                 <div className="cart-recipe-controls">
                   <label>Khẩu phần<input type="number" min={1} max={20} value={servings} onChange={(event) => setServings(Number(event.target.value))} /></label>
-                  <label>Sở thích<input value={preference} maxLength={200} onChange={(event) => setPreference(event.target.value)} placeholder="Ví dụ: ăn chay, ít dầu mỡ..." /></label>
+                  <label>Thời gian tối đa
+                    <select value={maxTimeMinutes} onChange={(e) => setMaxTimeMinutes(e.target.value ? Number(e.target.value) : "")}>
+                      <option value="">Không giới hạn</option>
+                      <option value={15}>≤ 15 phút</option>
+                      <option value={30}>≤ 30 phút</option>
+                      <option value={45}>≤ 45 phút</option>
+                    </select>
+                  </label>
+                  <label>Sở thích<input value={preference} maxLength={200} onChange={(event) => setPreference(event.target.value)} placeholder="Ví dụ: ít cay, cho trẻ em..." /></label>
                 </div>
-                <button className="btn-sm btn-secondary" type="button" disabled={suggestingRecipes} onClick={() => void suggestRecipes()}>{suggestingRecipes ? "Đang tạo gợi ý..." : "Gợi ý món ăn"}</button>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button className="btn-sm btn-primary" type="button" disabled={suggestingRecipes} onClick={() => void suggestRecipes(0)}>
+                    {suggestingRecipes ? "Đang tạo gợi ý..." : "✨ Gợi ý món ăn"}
+                  </button>
+                  {recipes.length > 0 && (
+                    <button className="btn-sm btn-secondary" type="button" disabled={suggestingRecipes} onClick={() => void suggestRecipes(recipeVariation + 1)}>
+                      🔄 Đổi 3 món khác
+                    </button>
+                  )}
+                </div>
                 {recipeError && <div className="message-panel error-panel" role="alert" style={{ marginTop: 10 }}>{recipeError}</div>}
                 {recipeModel && recipes.length > 0 && <p style={{ fontSize: 11, color: "#667268", margin: "10px 0 4px" }}>Nguồn gợi ý: <strong>{recipeModel}</strong></p>}
                 {recipes.map((recipe) => (
                   <article className="cart-recipe-result" key={recipe.name}>
-                    <strong>{recipe.name}</strong>
-                    <small>{recipe.time_minutes} phút · Độ khó: {recipe.difficulty}</small>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                      <div>
+                        <strong>{recipe.name}</strong>
+                        <small style={{ display: "block" }}>
+                          ⏱️ {recipe.time_minutes} phút · Độ khó: {recipe.difficulty}
+                          {recipe.calories_per_serving ? ` · 🔥 ~${recipe.calories_per_serving} kcal/người` : ""}
+                        </small>
+                        {recipe.macros && (
+                          <small style={{ display: "block", color: "#187342", marginTop: 2 }}>{recipe.macros}</small>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-sm btn-secondary"
+                        style={{ fontSize: 11, padding: "3px 8px", flexShrink: 0 }}
+                        onClick={() => copyRecipeText(recipe)}
+                      >
+                        {copiedRecipeName === recipe.name ? "Đã copy ✓" : "📋 Copy"}
+                      </button>
+                    </div>
                     {recipe.used_ingredients?.length > 0 && (
                       <p style={{ margin: "6px 0 2px", fontSize: 12 }}>
                         <strong>Nguyên liệu có sẵn:</strong> {recipe.used_ingredients.join(", ")}
@@ -713,7 +806,7 @@ export default function CartPage() {
                             <strong>Cần thêm:</strong> {recipe.extra_ingredients.join(", ")}
                           </p>
                           {suggestedProducts.length > 0 && (
-                            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
+                            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6, alignItems: "center" }}>
                               {suggestedProducts.map((p) => (
                                 <button
                                   key={p.id}
@@ -725,6 +818,16 @@ export default function CartPage() {
                                   ＋ {p.emoji} {p.name} ({formatPrice(unitPrice(p))})
                                 </button>
                               ))}
+                              {suggestedProducts.length > 1 && (
+                                <button
+                                  type="button"
+                                  className="btn-sm btn-primary"
+                                  style={{ fontSize: 11, padding: "3px 9px" }}
+                                  onClick={() => addAllSuggestedProducts(suggestedProducts)}
+                                >
+                                  ＋ Thêm tất cả ({suggestedProducts.length})
+                                </button>
+                              )}
                             </div>
                           )}
                         </div>

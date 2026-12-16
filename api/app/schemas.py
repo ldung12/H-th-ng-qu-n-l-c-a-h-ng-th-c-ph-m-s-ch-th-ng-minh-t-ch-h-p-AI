@@ -325,6 +325,8 @@ class RecipeRequest(BaseModel):
     ingredients: list[Annotated[str, Field(min_length=1, max_length=120)]] = Field(min_length=1, max_length=30)
     servings: int = Field(default=2, ge=1, le=50)
     preference: str = Field(default="", max_length=200)
+    max_time_minutes: int | None = Field(default=None, ge=5, le=240)
+    variation: int = Field(default=0, ge=0, le=100)
 
 
 class ForecastRow(BaseModel):
