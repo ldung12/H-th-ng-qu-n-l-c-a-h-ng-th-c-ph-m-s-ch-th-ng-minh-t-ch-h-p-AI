@@ -1,0 +1,78 @@
+{
+  "folders": [
+    {
+      "name": "Frontend - Next.js",
+      "path": "web"
+    },
+    {
+      "name": "Backend - FastAPI",
+      "path": "api"
+    }
+  ],
+  "settings": {
+    "explorer.sortOrder": "foldersNestsFiles",
+    "files.exclude": {
+      "**/.next": true,
+      "**/.pytest_cache": true,
+      "**/__pycache__": true,
+      "**/node_modules": true,
+      "**/.venv": true
+    },
+    "python.terminal.activateEnvironment": true
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "GreenMart: Run Backend",
+        "type": "process",
+        "command": "${workspaceFolder:Backend - FastAPI}\\.venv\\Scripts\\python.exe",
+        "args": [
+          "-m",
+          "uvicorn",
+          "app.main:app",
+          "--reload",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "8000"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder:Backend - FastAPI}"
+        },
+        "problemMatcher": [],
+        "isBackground": true,
+        "presentation": {
+          "group": "greenmart-backend",
+          "reveal": "always",
+          "panel": "dedicated"
+        }
+      },
+      {
+        "label": "GreenMart: Run Frontend",
+        "type": "npm",
+        "path": "${workspaceFolder:Frontend - Next.js}",
+        "script": "dev",
+        "problemMatcher": [],
+        "isBackground": true,
+        "presentation": {
+          "group": "greenmart-frontend",
+          "reveal": "always",
+          "panel": "dedicated"
+        }
+      },
+      {
+        "label": "GreenMart: Run Both",
+        "dependsOn": [
+          "GreenMart: Run Backend",
+          "GreenMart: Run Frontend"
+        ],
+        "problemMatcher": [],
+        "presentation": {
+          "reveal": "always",
+          "panel": "dedicated"
+        }
+      }
+    ]
+  }
+}

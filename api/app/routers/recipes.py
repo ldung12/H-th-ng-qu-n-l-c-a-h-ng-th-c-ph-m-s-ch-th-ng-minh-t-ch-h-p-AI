@@ -1,0 +1,16 @@
+from fastapi import APIRouter, HTTPException
+
+from ..schemas import RecipeRequest
+from ..services.gemini import suggest_recipes
+
+router = APIRouter(prefix="/recipes", tags=["recipes"])
+
+
+@router.post("/suggest")
+async def suggest(body: RecipeRequest):
+    if not body.ingredients:
+        raise HTTPException(status_code=400, detail="Cần ít nhất một nguyên liệu")
+    try:
+        return await suggest_recipes(body.ingredients, body.servings, body.preference)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
