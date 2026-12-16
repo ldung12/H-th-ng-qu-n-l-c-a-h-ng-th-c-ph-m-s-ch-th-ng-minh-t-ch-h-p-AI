@@ -224,3 +224,143 @@ Chỉ trả về JSON đúng schema:
     fallback = _generate_fallback_recipes(ingredients, servings, preference, max_time_minutes, variation)
     fallback["model"] = f"Dự phòng thông minh (Lỗi kết nối Gemini: {last_error[:60] if last_error else 'Timeout'})"
     return fallback
+
+
+def _fallback_diet_filter(products: list[dict], diet_goal: str, limit: int = 8) -> dict:
+    goal = diet_goal.lower().strip()
+
+    is_vegan = any(k in goal for k in ("chay", "vegan", "vegetarian", "thực vật"))
+    is_protein = any(k in goal for k in ("đạm", "protein", "tăng cơ", "gym", "thể hình"))
+    is_low_sugar = any(k in goal for k in ("ít đường", "tiểu đường", "tim mạch", "huyết áp", "nhạt"))
+    is_eat_clean = any(k in goal for k in ("eat clean", "giảm cân", "giữ dáng", "ít calo", "healthy", "thanh đạm"))
+
+    scored: list[tuple[int, dict, str]] = []
+    for prod in products:
+        name_l = prod["name"].lower()
+        cat_l = prod["category"].lower()
+        desc_l = (prod.get("description") or "").lower()
+        text = f"{name_l} {cat_l} {desc_l}"
+
+        if is_vegan:
+            if "thịt" in cat_l or "hải sản" in cat_l or any(x in name_l for x in ("gà", "bò", "vịt", "cá", "tôm", "trứng", "sữa tươi", "phô mai", "nước mắm")):
+                continue
+            score = 3 if ("rau" in cat_l or "ngũ cốc" in cat_l or "đậu" in name_l) else 2
+            reason = "100% nguồn gốc thực vật, giàu chất xơ & đạm thực vật" if "đậu" in name_l or "quinoa" in name_l else "Thực phẩm thuần thực vật tươi sạch"
+            scored.append((score, prod, reason))
+        elif is_protein:
+            if any(x in name_l for x in ("ức gà", "cá hồi", "thịt bò", "tôm", "cá basa", "trứng", "đậu hũ", "quinoa", "ức vịt")):
+                scored.append((5, prod, "Giàu protein chất lượng cao hỗ trợ phục hồi & tăng cơ"))
+            elif "rau" in cat_l or "yến mạch" in name_l or "hạt" in name_l:
+                scored.append((2, prod, "Bổ sung chất xơ, vitamin và tinh bột chậm đi kèm bữa đạm"))
+        elif is_low_sugar:
+            if any(x in name_l for x in ("mật ong", "xoài", "nho", "dâu", "chuối", "dưa hấu")):
+                continue
+            if "rau" in cat_l or any(x in name_l for x in ("gạo lứt", "yến mạch", "quinoa", "cá hồi", "bơ", "đậu", "hạt điều", "dầu oliu")):
+                scored.append((5, prod, "Chỉ số đường huyết (GI) thấp, giàu chất xơ & chất béo tốt"))
+            elif "trứng" in name_l or "ức gà" in name_l or "cá" in name_l:
+                scored.append((3, prod, "Không chứa đường, giàu đạm nạc an toàn cho đường huyết"))
+        elif is_eat_clean:
+            if any(x in name_l for x in ("phô mai", "mật ong")):
+                continue
+            if any(x in text for x in ("hữu cơ", "organic", "ức gà", "cá hồi", "gạo lứt", "yến mạch", "quinoa", "bơ", "bông cải", "bina", "cải ngọt", "dầu oliu")):
+                scored.append((5, prod, "Ít calo, giàu vi chất & chất béo lành mạnh chuẩn Eat Clean"))
+            elif "rau" in cat_l or "trái cây" in cat_l:
+                scored.append((3, prod, "Tươi sạch tự nhiên, ít năng lượng và nhiều vitamin"))
+        else:
+            # Sàng lọc tổng quát theo từ khóa hoặc dinh dưỡng cân bằng
+            hit = sum(1 for token in goal.split() if len(token) >= 2 and token in text)
+            score = 4 + hit if hit else (3 if "rau" in cat_l or "trái cây" in cat_l or "cá" in name_l else 1)
+            reason = "Phù hợp cho thực đơn cân bằng dinh dưỡng hằng ngày"
+            scored.append((score, prod, reason))
+
+    scored.sort(key=lambda item: item[0], reverse=True)
+    picked = [
+        {"product_id": prod["id"], "reason": reason}
+        for _, prod, reason in scored[:limit]
+    ]
+    advice_map = {
+        "vegan": "Ưu tiên kết hợp rau xanh, đậu hũ organic, hạt quinoa và trái cây để đủ đạm và vitamin.",
+        "protein": "Kết hợp 150–200g đạm nạc (ức gà/cá hồi/thịt bò) cùng rau xanh và gạo lứt mỗi bữa.",
+        "low_sugar": "Chọn thực phẩm chỉ số đường huyết thấp, hạn chế trái cây ngọt đậm và ưu tiên chất xơ.",
+        "eat_clean": "Ưu tiên chế biến hấp, luộc hoặc áp chảo ít dầu oliu để giữ trọn dinh dưỡng.",
+    }
+    advice = (
+        advice_map["vegan"] if is_vegan else
+        advice_map["protein"] if is_protein else
+        advice_map["low_sugar"] if is_low_sugar else
+        advice_map["eat_clean"] if is_eat_clean else
+        "Gợi ý các thực phẩm tươi sạch cân bằng giữa chất xơ, đạm và vitamin."
+    )
+    return {
+        "advice": advice,
+        "matches": picked,
+        "model": "Bộ lọc dinh dưỡng thông minh (Thêm GEMINI_API_KEY để dùng Gemini AI)",
+    }
+
+
+async def filter_products_by_diet(products: list[dict], diet_goal: str, limit: int = 8) -> dict:
+    if not products:
+        return {"advice": "Hiện chưa có sản phẩm còn hàng.", "matches": [], "model": "fallback"}
+
+    if not settings.gemini_api_key or settings.gemini_api_key.strip() in ("", "your_api_key_here"):
+        return _fallback_diet_filter(products, diet_goal, limit)
+
+    catalog_lines = [
+        f"- ID {p['id']}: {p['name']} ({p['category']}, {p['price']:,.0f}đ/{p['unit']}) — {p.get('description', '')}"
+        for p in products[:60]
+    ]
+    prompt = f"""Bạn là chuyên gia dinh dưỡng của cửa hàng thực phẩm sạch GreenMart.
+Khách hàng có nhu cầu / chế độ dinh dưỡng: "{diet_goal}".
+
+Danh sách sản phẩm đang còn hàng:
+{chr(10).join(catalog_lines)}
+
+Hãy sàng lọc tối đa {limit} sản phẩm PHÙ HỢP NHẤT với chế độ dinh dưỡng trên (tuyệt đối không chọn món vi phạm chế độ ăn, ví dụ ăn chay không chọn thịt/cá/trứng).
+Chỉ trả về JSON đúng schema:
+{{
+  "advice": "1 câu lời khuyên dinh dưỡng ngắn gọn cho khách",
+  "matches": [
+    {{
+      "product_id": 1,
+      "reason": "lý do ngắn dưới 15 từ vì sao món này hợp chế độ ăn"
+    }}
+  ]
+}}
+"""
+    async with httpx.AsyncClient(timeout=30) as client:
+        for model in dict.fromkeys(MODELS):
+            if not model:
+                continue
+            url = (
+                "https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model}:generateContent?key={settings.gemini_api_key}"
+            )
+            try:
+                response = await client.post(
+                    url,
+                    json={
+                        "contents": [{"parts": [{"text": prompt}]}],
+                        "generationConfig": {"temperature": 0.3},
+                    },
+                )
+                if response.status_code >= 400:
+                    continue
+                data = response.json()
+                text = data["candidates"][0]["content"]["parts"][0]["text"]
+                parsed = _extract_json(text)
+                if isinstance(parsed, dict) and isinstance(parsed.get("matches"), list):
+                    valid_ids = {p["id"] for p in products}
+                    cleaned = [
+                        {"product_id": int(m["product_id"]), "reason": str(m.get("reason", "")).strip()[:120]}
+                        for m in parsed["matches"]
+                        if isinstance(m, dict) and str(m.get("product_id", "")).isdigit() and int(m["product_id"]) in valid_ids
+                    ][:limit]
+                    return {
+                        "advice": str(parsed.get("advice", "")).strip(),
+                        "matches": cleaned,
+                        "model": model,
+                    }
+            except Exception:  # noqa: BLE001
+                continue
+
+    return _fallback_diet_filter(products, diet_goal, limit)

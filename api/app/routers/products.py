@@ -23,7 +23,8 @@ from ..models import (
     User,
     WishlistItem,
 )
-from ..schemas import BatchRestockIn, CategoryOut, ProductCreate, ProductOut, ProductUpdate, RestockIn, ReviewCreate, ReviewOut
+from ..schemas import BatchRestockIn, CategoryOut, DietFilterRequest, ProductCreate, ProductOut, ProductUpdate, RestockIn, ReviewCreate, ReviewOut
+from ..services.gemini import filter_products_by_diet
 from ..services.inventory import InsufficientStockError, consume_stock, receive_stock
 from ..services.promotions import business_today, ensure_promotion_campaign, serialize_product, serialize_products
 
@@ -83,6 +84,33 @@ def list_categories(
         .all()
     )
     return [CategoryOut(category=cat, product_count=cnt) for cat, cnt in rows]
+
+
+@router.post("/diet-filter")
+async def diet_filter_products(
+    body: DietFilterRequest,
+    db: Session = Depends(get_db),
+):
+    products = (
+        db.query(Product)
+        .filter(Product.is_active == 1, Product.stock > 0)
+        .order_by(Product.category, Product.name)
+        .all()
+    )
+    campaign = ensure_promotion_campaign(db)
+    serialized = serialize_products(products, campaign)
+    by_id = {item["id"]: item for item in serialized}
+    result = await filter_products_by_diet(serialized, body.diet_goal, body.limit)
+    items = [
+        {"product": by_id[m["product_id"]], "reason": m["reason"]}
+        for m in result.get("matches", [])
+        if m["product_id"] in by_id
+    ]
+    return {
+        "advice": result.get("advice", ""),
+        "model": result.get("model", ""),
+        "items": items,
+    }
 
 
 @router.get("/recommendations/me", response_model=list[ProductOut])

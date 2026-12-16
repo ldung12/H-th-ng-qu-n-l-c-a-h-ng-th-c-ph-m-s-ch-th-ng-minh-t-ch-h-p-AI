@@ -337,6 +337,14 @@ export default function Home() {
   const reviewCommentRef = useRef<HTMLTextAreaElement>(null);
   const [reviewMessage, setReviewMessage] = useState("");
   const [promotionInfo, setPromotionInfo] = useState<PromotionInfo | null>(null);
+  const [dietGoal, setDietGoal] = useState("");
+  const [dietLoading, setDietLoading] = useState(false);
+  const [dietError, setDietError] = useState("");
+  const [dietResult, setDietResult] = useState<{
+    advice: string;
+    model: string;
+    items: { product: Product; reason: string }[];
+  } | null>(null);
 
   // Auth Form Fields
   const [authIdentity, setAuthIdentity] = useState("");
@@ -379,6 +387,27 @@ export default function Home() {
     textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
     textarea.style.overflowY = textarea.scrollHeight > maxHeight ? "auto" : "hidden";
   }, [reviewComment, reviewProductId]);
+
+  async function runDietFilter(goalOverride?: string) {
+    const goal = (goalOverride ?? dietGoal).trim();
+    if (goal.length < 2) return;
+    setDietGoal(goal);
+    setDietLoading(true);
+    setDietError("");
+    try {
+      const response = await smartFetch("/products/diet-filter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ diet_goal: goal, limit: 8 }),
+      });
+      if (!response.ok) throw new Error(await responseError(response));
+      setDietResult(await response.json());
+    } catch (reason: unknown) {
+      setDietError(reason instanceof Error ? reason.message : "Không sàng lọc được theo chế độ ăn.");
+    } finally {
+      setDietLoading(false);
+    }
+  }
 
   // Handle URL query flags (?login=1, ?addresses=1)
   useEffect(() => {
@@ -1782,6 +1811,108 @@ export default function Home() {
             }}>Xóa bộ lọc</button>
           )}
         </div>
+
+        <section
+          aria-label="AI Sàng lọc theo chế độ dinh dưỡng"
+          style={{
+            margin: "14px 0 22px",
+            padding: "14px 16px",
+            borderRadius: 14,
+            border: "1px solid #d5e3ce",
+            background: "#f8fbf6",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+            <div>
+              <strong style={{ fontSize: 14, color: "#173322" }}>🥗 AI Sàng lọc thực phẩm theo chế độ dinh dưỡng</strong>
+              <small style={{ display: "block", color: "#5e6d61", fontSize: 12 }}>
+                Chọn chế độ ăn hoặc nhập mục tiêu của bạn để AI chọn sẵn thực phẩm phù hợp trong cửa hàng.
+              </small>
+            </div>
+            {dietResult && (
+              <button
+                type="button"
+                className="btn-sm btn-secondary"
+                onClick={() => { setDietResult(null); setDietGoal(""); setDietError(""); }}
+              >
+                × Đóng gợi ý AI
+              </button>
+            )}
+          </div>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
+            {[
+              { label: "🥗 Eat Clean / Giảm cân", goal: "Eat Clean giảm cân ít calo" },
+              { label: "💪 Tăng cơ (Giàu đạm)", goal: "Tăng cơ giàu đạm protein" },
+              { label: "🥬 Ăn chay", goal: "Ăn chay thuần thực vật" },
+              { label: "🩺 Ít đường / Tim mạch", goal: "Ít đường tốt cho tim mạch tiểu đường" },
+              { label: "👨‍👩‍👧 Gia đình & Trẻ nhỏ", goal: "Bữa cơm gia đình dinh dưỡng cân bằng" },
+            ].map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                className={`btn-sm ${dietGoal === item.goal ? "btn-primary" : "btn-secondary"}`}
+                style={{ fontSize: 12, padding: "5px 10px" }}
+                disabled={dietLoading}
+                onClick={() => void runDietFilter(item.goal)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <form
+            onSubmit={(e) => { e.preventDefault(); void runDietFilter(); }}
+            style={{ display: "flex", gap: 8, flexWrap: "wrap" }}
+          >
+            <input
+              value={dietGoal}
+              maxLength={200}
+              onChange={(e) => setDietGoal(e.target.value)}
+              placeholder="Hoặc tự nhập: VD. kiêng đồ ngọt, ít tinh bột, nhiều rau xanh..."
+              style={{ flex: "1 1 240px", padding: "7px 11px", borderRadius: 8, border: "1px solid #cfdcd0", background: "#fff", fontSize: 13 }}
+            />
+            <button type="submit" className="btn-sm btn-primary" disabled={dietLoading || dietGoal.trim().length < 2}>
+              {dietLoading ? "AI đang lọc..." : "✨ AI Sàng lọc"}
+            </button>
+          </form>
+          {dietError && <p style={{ color: "#b91c1c", fontSize: 12, margin: "8px 0 0" }}>{dietError}</p>}
+          {dietResult && (
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px dashed #cfe0cc" }}>
+              {dietResult.advice && (
+                <p style={{ margin: "0 0 10px", fontSize: 13, color: "#187342", fontWeight: 600 }}>
+                  💡 {dietResult.advice}
+                </p>
+              )}
+              {dietResult.items.length === 0 ? (
+                <p style={{ margin: 0, fontSize: 13, color: "#68786b" }}>Chưa tìm thấy sản phẩm phù hợp với chế độ ăn này.</p>
+              ) : (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 10 }}>
+                  {dietResult.items.map(({ product, reason }) => (
+                    <article key={product.id} style={{ background: "#fff", border: "1px solid #dfe8dc", borderRadius: 10, padding: 12, display: "grid", gap: 6 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <span style={{ fontSize: 24 }} aria-hidden="true">{product.emoji}</span>
+                        <strong style={{ fontSize: 13, color: "#187342" }}>{formatPrice(getProductPrice(product))} / {product.unit}</strong>
+                      </div>
+                      <Link href={`/products/${product.id}`} style={{ fontWeight: 700, fontSize: 14, color: "#173322", textDecoration: "none" }}>
+                        {product.name}
+                      </Link>
+                      <small style={{ fontSize: 11, color: "#4b5b4e", lineHeight: 1.4 }}>✓ {reason}</small>
+                      {canShop && (
+                        <button
+                          type="button"
+                          className="btn-sm btn-primary"
+                          style={{ marginTop: 4 }}
+                          onClick={() => changeQuantity(product, 1)}
+                        >
+                          {(cart[product.id] ?? 0) > 0 ? `＋ Thêm nữa (${cart[product.id]} trong giỏ)` : "＋ Thêm vào giỏ"}
+                        </button>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
         {currentUser?.role === "customer" && recommendations.length > 0 && (
           <section aria-label="Gợi ý dành riêng cho bạn" style={{ margin: "22px 0 28px" }}>
             <div style={{ marginBottom: 12 }}>

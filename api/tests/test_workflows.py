@@ -1576,3 +1576,33 @@ def test_each_customer_can_use_a_coupon_only_once(client):
         },
     )
     assert retry_order.status_code == 200
+
+
+
+def test_ai_diet_filter_excludes_meat_for_vegan_and_returns_reasons(client, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "gemini_api_key", "")
+    client.post(
+        "/products",
+        headers=auth(client.admin_token),
+        json={
+            "name": "Ức gà sạch",
+            "category": "Thịt & hải sản",
+            "unit": "kg",
+            "price": 75000,
+            "stock": 10,
+            "min_stock": 2,
+            "origin": "VN",
+            "description": "",
+            "emoji": "🍗",
+        },
+    )
+
+    vegan_res = client.post("/products/diet-filter", json={"diet_goal": "Ăn chay thuần thực vật", "limit": 8})
+    assert vegan_res.status_code == 200
+    data = vegan_res.json()
+    names = [item["product"]["name"] for item in data["items"]]
+    assert "Test Apple" in names
+    assert "Ức gà sạch" not in names
+    assert data["advice"]

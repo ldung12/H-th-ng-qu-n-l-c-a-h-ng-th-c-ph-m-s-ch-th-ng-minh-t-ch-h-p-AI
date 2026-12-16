@@ -329,6 +329,11 @@ class RecipeRequest(BaseModel):
     variation: int = Field(default=0, ge=0, le=100)
 
 
+class DietFilterRequest(BaseModel):
+    diet_goal: str = Field(min_length=2, max_length=200)
+    limit: int = Field(default=8, ge=1, le=20)
+
+
 class ForecastRow(BaseModel):
     product_id: int
     product_name: str
