@@ -1,3 +1,5 @@
+"""[Phân hệ Voucher] API quản lý mã giảm giá, lấy danh sách mã khả dụng và giới hạn 1 lần/tài khoản."""
+
 from datetime import datetime
 from math import floor
 

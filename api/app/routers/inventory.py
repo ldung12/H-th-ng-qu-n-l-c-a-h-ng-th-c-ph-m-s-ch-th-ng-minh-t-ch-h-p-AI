@@ -1,3 +1,5 @@
+"""[Phân hệ Kho FEFO] API quản lý lô hàng, cảnh báo hết hạn, loại bỏ hàng hỏng và lịch sử điều chỉnh kho."""
+
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query

@@ -1,3 +1,5 @@
+"""[Phân hệ Đơn hàng] API đặt hàng, trừ kho, xem/hủy đơn, cập nhật trạng thái và thông báo khách hàng."""
+
 from datetime import datetime
 from math import floor
 import secrets

@@ -1,3 +1,5 @@
+"""[Phân hệ Quản trị] API thống kê Dashboard, báo cáo doanh thu/lợi nhuận, xuất CSV, đối soát SePay và Audit Log."""
+
 import csv
 import io
 from datetime import datetime, time, timedelta, timezone

@@ -1,3 +1,5 @@
+/** [Tìm kiếm] Chuẩn hóa chuỗi tiếng Việt (bỏ dấu, chữ thường) để tìm kiếm sản phẩm chính xác. */
+
 export function normalizeSearchText(value: string): string {
   return value
     .normalize("NFD")

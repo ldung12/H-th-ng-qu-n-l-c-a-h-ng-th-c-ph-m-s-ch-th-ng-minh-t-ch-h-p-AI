@@ -1,5 +1,7 @@
 "use client";
 
+/** [Hộp thư Hỗ trợ] Giao diện nhân viên/admin quản lý hội thoại, lọc tin chưa đọc và trả lời nhanh. */
+
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { responseError, smartFetch } from "../api-client";
 import {

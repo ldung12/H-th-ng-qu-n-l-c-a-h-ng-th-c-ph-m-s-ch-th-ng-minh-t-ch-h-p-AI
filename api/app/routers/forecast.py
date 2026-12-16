@@ -1,3 +1,5 @@
+"""[Phân hệ AI Dự báo] API dự báo nhu cầu nhập hàng 7 ngày tới và đánh giá sai số MAE/RMSE/WAPE."""
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 

@@ -1,3 +1,5 @@
+"""[Nghiệp vụ Kho] Thuật toán xuất kho ưu tiên lô hết hạn trước (FEFO) và hoàn đúng lô khi hủy đơn."""
+
 from datetime import date
 
 from sqlalchemy import case, func, update

@@ -1,3 +1,5 @@
+"""[Cấu hình] Đọc biến môi trường (.env) và kiểm tra ràng buộc bảo mật khi chạy production."""
+
 from pathlib import Path
 
 from pydantic import Field, model_validator

@@ -1,3 +1,5 @@
+"""[Dữ liệu mẫu] Khởi tạo tài khoản demo, danh mục sản phẩm và 90 ngày lịch sử bán hàng cho AI."""
+
 from __future__ import annotations
 
 import math

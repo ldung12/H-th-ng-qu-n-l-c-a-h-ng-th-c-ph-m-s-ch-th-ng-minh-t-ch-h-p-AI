@@ -1,3 +1,5 @@
+/** [Hình ảnh] Ánh xạ tên và danh mục sản phẩm sang ảnh .webp trong /public/products/. */
+
 const KEYWORD_IMAGE_MAP: [string, string][] = [
   ["cải ngọt", "/products/greens.webp"],
   ["bắp cải", "/products/greens.webp"],

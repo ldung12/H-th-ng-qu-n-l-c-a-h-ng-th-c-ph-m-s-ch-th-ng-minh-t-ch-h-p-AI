@@ -1,5 +1,7 @@
 "use client";
 
+/** [Cổng Quản trị] Giao diện Admin/Staff gồm 6 tab: Dự báo AI, Sản phẩm, Đơn hàng, Kho/Báo cáo/Voucher, Hỗ trợ, Tài khoản. */
+
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

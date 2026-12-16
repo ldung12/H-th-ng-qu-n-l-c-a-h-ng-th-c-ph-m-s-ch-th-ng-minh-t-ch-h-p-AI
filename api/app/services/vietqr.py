@@ -1,3 +1,5 @@
+"""[Thanh toán VietQR] Sinh chuỗi VietQR chuẩn EMVCo/CRC16 và render ảnh QR base64 cục bộ."""
+
 import base64
 from io import BytesIO
 import re

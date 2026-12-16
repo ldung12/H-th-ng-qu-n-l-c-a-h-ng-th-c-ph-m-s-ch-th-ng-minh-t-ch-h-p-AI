@@ -1,3 +1,5 @@
+"""[Phân hệ Yêu thích] API thêm/xóa/xem danh sách sản phẩm yêu thích của khách hàng."""
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, joinedload
 

@@ -1,3 +1,5 @@
+"""[CSDL] Thiết lập kết nối SQLite (SQLAlchemy), bật WAL mode, foreign_keys và busy_timeout."""
+
 from pathlib import Path
 
 from sqlalchemy import create_engine, event

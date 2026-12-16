@@ -1,3 +1,5 @@
+"""[Thanh toán SePay] Xác thực chữ ký HMAC-SHA256 và timestamp (<= 5 phút) từ SePay Webhook."""
+
 import hashlib
 import hmac
 import re

@@ -1,3 +1,5 @@
+"""[Phân hệ Địa chỉ] API quản lý sổ địa chỉ giao hàng cá nhân và địa chỉ mặc định của khách."""
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 

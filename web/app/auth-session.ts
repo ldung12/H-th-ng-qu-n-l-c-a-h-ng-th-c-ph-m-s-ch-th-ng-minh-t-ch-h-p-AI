@@ -1,3 +1,5 @@
+/** [Phiên đăng nhập] Đọc token/user từ localStorage và đồng bộ trạng thái đăng nhập giữa các tab. */
+
 export interface AuthSessionUser {
   id: number;
   username: string;

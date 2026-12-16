@@ -1,5 +1,7 @@
 "use client";
 
+/** [Giỏ hàng & Thanh toán] Chọn voucher 1-click, đổi điểm, Đầu bếp AI Gemini & tạo QR SePay đếm ngược 15 phút. */
+
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";

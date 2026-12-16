@@ -1,3 +1,5 @@
+"""[Phân hệ Sản phẩm] API xem/lọc mặt hàng, gợi ý cá nhân hóa, đánh giá sản phẩm và nhập kho."""
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import and_, func
 from sqlalchemy.exc import IntegrityError

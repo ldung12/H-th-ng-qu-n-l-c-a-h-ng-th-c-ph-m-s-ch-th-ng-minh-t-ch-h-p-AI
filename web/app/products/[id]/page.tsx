@@ -1,5 +1,7 @@
 "use client";
 
+/** [Chi tiết sản phẩm] Hiển thị ảnh thật, xuất xứ, tồn kho, thêm vào giỏ hàng và đánh giá sản phẩm. */
+
 import { use, useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";

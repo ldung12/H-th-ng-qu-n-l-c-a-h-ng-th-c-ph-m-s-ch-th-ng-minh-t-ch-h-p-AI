@@ -1,3 +1,5 @@
+"""[Lõi hệ thống] Điểm khởi chạy FastAPI: cấu hình CORS, migration CSDL, worker hết hạn đơn QR và gắn các router."""
+
 import asyncio
 import logging
 from contextlib import asynccontextmanager

@@ -1,5 +1,7 @@
 "use client";
 
+/** [Storefront] Trang chủ cửa hàng: banner, voucher khả dụng, tìm kiếm/lọc sản phẩm, giỏ hàng nhanh & tài khoản. */
+
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";

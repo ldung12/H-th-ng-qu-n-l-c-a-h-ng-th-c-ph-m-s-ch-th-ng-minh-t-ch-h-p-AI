@@ -1,3 +1,5 @@
+"""[Phân hệ Tích điểm] API xem số dư điểm thành viên và lịch sử tích/đổi/hoàn điểm."""
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 

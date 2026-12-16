@@ -1,3 +1,5 @@
+"""[AI Gemini] Gọi Google Gemini API gợi ý thực đơn món Việt (kèm cơ chế fallback thông minh)."""
+
 from __future__ import annotations
 
 import json

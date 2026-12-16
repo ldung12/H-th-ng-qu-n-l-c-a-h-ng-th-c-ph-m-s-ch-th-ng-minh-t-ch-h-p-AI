@@ -1,3 +1,5 @@
+"""[Phân hệ Thanh toán] API nhận SePay Webhook (HMAC-SHA256), tự hủy đơn quá hạn 15 phút và hoàn tiền."""
+
 from datetime import datetime, timedelta
 import json
 import logging

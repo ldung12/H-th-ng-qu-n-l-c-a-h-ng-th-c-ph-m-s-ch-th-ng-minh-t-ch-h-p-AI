@@ -1,3 +1,5 @@
+"""[CSDL] Định nghĩa 16 bảng dữ liệu ORM (Người dùng, Sản phẩm, Lô kho, Đơn hàng, SePay, Voucher, Chat...)."""
+
 from datetime import date, datetime
 
 from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, JSON, String, Text, UniqueConstraint

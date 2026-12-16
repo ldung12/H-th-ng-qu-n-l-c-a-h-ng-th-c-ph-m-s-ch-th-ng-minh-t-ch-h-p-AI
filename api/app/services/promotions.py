@@ -1,3 +1,5 @@
+"""[Nghiệp vụ Khuyến mãi] Tính % giảm giá hằng ngày theo chiến dịch và serialize giá ưu đãi sản phẩm."""
+
 import calendar
 import hashlib
 from datetime import date, datetime

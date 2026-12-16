@@ -1,3 +1,5 @@
+/** [Tài khoản gần đây] Lưu và đọc danh sách tên đăng nhập gần nhất trên trình duyệt. */
+
 const STORAGE_KEY = "gm_recent_accounts";
 const MAX_RECENT_ACCOUNTS = 5;
 

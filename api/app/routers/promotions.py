@@ -1,3 +1,5 @@
+"""[Phân hệ Khuyến mãi] API cấu hình chiến dịch Ưu đãi mỗi ngày và sản phẩm loại trừ."""
+
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException

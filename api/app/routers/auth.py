@@ -1,3 +1,5 @@
+"""[Phân hệ Tài khoản] API đăng ký, đăng nhập, đổi mật khẩu, quên mật khẩu OTP Gmail và quản lý user."""
+
 from __future__ import annotations
 
 import hashlib

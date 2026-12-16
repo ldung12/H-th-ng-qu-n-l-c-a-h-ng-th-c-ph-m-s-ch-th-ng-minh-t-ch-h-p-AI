@@ -1,3 +1,5 @@
+"""[Email OTP] Gửi email chứa mã xác thực 6 số đặt lại mật khẩu qua Gmail SMTP."""
+
 from __future__ import annotations
 
 import html

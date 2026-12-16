@@ -1,3 +1,5 @@
+"""[Phân hệ Đầu bếp AI] API gợi ý 3 món ăn từ nguyên liệu trong giỏ hàng bằng Google Gemini."""
+
 from fastapi import APIRouter, HTTPException
 
 from ..schemas import RecipeRequest

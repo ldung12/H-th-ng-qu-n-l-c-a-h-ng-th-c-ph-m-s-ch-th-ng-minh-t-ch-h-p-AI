@@ -1,3 +1,5 @@
+"""[Bảo mật & RBAC] Băm/kiểm tra mật khẩu PBKDF2-SHA256, tạo/giải mã JWT và phân quyền theo vai trò."""
+
 import hashlib
 import hmac
 import secrets

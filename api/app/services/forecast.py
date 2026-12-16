@@ -1,3 +1,5 @@
+"""[AI XGBoost] Xử lý chuỗi thời gian 90 ngày (lag/rolling), dự báo 7 ngày và backtest tính MAE, RMSE, WAPE."""
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta

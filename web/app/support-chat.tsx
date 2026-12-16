@@ -1,5 +1,7 @@
 "use client";
 
+/** [Chat Hỗ trợ] Widget chat nổi góc phải giúp khách hàng nhắn tin trực tiếp với nhân viên/admin. */
+
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { responseError, smartFetch } from "./api-client";
 

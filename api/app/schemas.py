@@ -1,3 +1,5 @@
+"""[Schemas] Các Pydantic model kiểm tra dữ liệu đầu vào/đầu ra (request/response) của API."""
+
 from datetime import date, datetime
 from typing import Annotated
 
