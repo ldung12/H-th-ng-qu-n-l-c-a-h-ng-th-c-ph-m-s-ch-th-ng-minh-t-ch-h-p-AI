@@ -4030,3 +4030,139 @@ body {
     min-height: 400px;
   }
 }
+
+/* ============================================================================
+   UI POLISH: ANNOUNCEMENT BAR, TOAST, SKELETON, TICKETS & ADMIN SUBTABS
+   ============================================================================ */
+@keyframes gmSlideUpFade {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gmShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.top-announcement {
+  background: linear-gradient(90deg, #102f23, #187342, #102f23);
+  color: #f4faee;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  padding: 7px 14px;
+  letter-spacing: 0.2px;
+}
+
+.store-toast {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 90;
+  background: #105b34;
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 14px 30px rgba(16, 91, 52, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  animation: gmSlideUpFade 0.2s ease;
+}
+
+.skeleton-card {
+  background: #fff;
+  border: 1px solid #e3e5d7;
+  border-radius: 18px;
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.skeleton-box {
+  border-radius: 10px;
+  background: linear-gradient(90deg, #eef3eb 25%, #f7faf5 50%, #eef3eb 75%);
+  background-size: 200% 100%;
+  animation: gmShimmer 1.4s infinite linear;
+}
+
+.coupon-ticket {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px dashed #25874f;
+  border-left: 5px solid #187342;
+  background: linear-gradient(135deg, #f4fbf1, #ffffff);
+  box-shadow: 0 4px 14px rgba(24, 115, 66, 0.06);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.coupon-ticket:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(24, 115, 66, 0.12);
+}
+
+.diet-ai-box {
+  margin: 16px 0 24px;
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px solid #cbe0c5;
+  background: linear-gradient(135deg, #f3faf0 0%, #fcfdf9 65%, #f5f9ef 100%);
+  box-shadow: 0 10px 26px rgba(32, 63, 39, 0.05);
+}
+
+.modal,
+.support-chat-panel,
+.admin-modal {
+  animation: gmSlideUpFade 0.2s ease;
+}
+
+.product-card {
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.product-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 34px rgba(26, 73, 43, 0.12);
+  border-color: #b7d3ae;
+}
+
+.admin-subtabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #dfe8dc;
+}
+
+.admin-subtab {
+  border: 1px solid #d5e0cf;
+  background: #f8fbf6;
+  color: #2d3d31;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.admin-subtab:hover {
+  background: #eaf5eb;
+}
+
+.admin-subtab.active {
+  background: #187342;
+  border-color: #187342;
+  color: #fff;
+}

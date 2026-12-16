@@ -276,6 +276,7 @@ export default function AdminPage() {
 
   // Active Tab: "forecast" | "products" | "orders" | "users" | "operations" | "support"
   const [activeTab, setActiveTab] = useState<"forecast" | "products" | "orders" | "users" | "operations" | "support">("forecast");
+  const [opsSubTab, setOpsSubTab] = useState<"inventory" | "reports" | "reconcile" | "coupons">("inventory");
   const [supportUnread, setSupportUnread] = useState(0);
 
   // Data states
@@ -2741,6 +2742,46 @@ export default function AdminPage() {
               </button>
             </div>
 
+            <div className="admin-subtabs" role="tablist" aria-label="Phân mục vận hành">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={opsSubTab === "inventory"}
+                className={`admin-subtab ${opsSubTab === "inventory" ? "active" : ""}`}
+                onClick={() => setOpsSubTab("inventory")}
+              >
+                📦 Tồn kho & Lô FEFO {inventoryAlerts.length > 0 ? `(${inventoryAlerts.length})` : ""}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={opsSubTab === "reports"}
+                className={`admin-subtab ${opsSubTab === "reports" ? "active" : ""}`}
+                onClick={() => setOpsSubTab("reports")}
+              >
+                💰 Doanh thu, Lợi nhuận & Ưu đãi
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={opsSubTab === "reconcile"}
+                className={`admin-subtab ${opsSubTab === "reconcile" ? "active" : ""}`}
+                onClick={() => setOpsSubTab("reconcile")}
+              >
+                🏦 Đối soát SePay & Nhật ký
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={opsSubTab === "coupons"}
+                className={`admin-subtab ${opsSubTab === "coupons" ? "active" : ""}`}
+                onClick={() => setOpsSubTab("coupons")}
+              >
+                🎟️ Mã giảm giá ({coupons.length})
+              </button>
+            </div>
+
+            {opsSubTab === "reports" && (
             <section className="promotion-admin-panel" aria-labelledby="promotion-admin-heading">
               <div className="promotion-admin-heading">
                 <div>
@@ -2780,7 +2821,9 @@ export default function AdminPage() {
                 <p className="promotion-readonly-note">Admin quản lý lịch và trạng thái của chương trình này.</p>
               )}
             </section>
+            )}
 
+            {opsSubTab === "inventory" && (
             <section style={{ marginBottom: 26 }}>
               <h3>📦 Lô hàng & hạn sử dụng</h3>
               <form
@@ -2881,7 +2924,9 @@ export default function AdminPage() {
                 </div>
               </details>
             </section>
+            )}
 
+            {opsSubTab === "inventory" && (
             <section style={{ marginBottom: 26 }}>
               <h3>⚠️ Cảnh báo tồn kho ({inventoryAlerts.length})</h3>
               {inventoryAlerts.length ? (
@@ -2895,7 +2940,9 @@ export default function AdminPage() {
                 </div>
               ) : <p style={{ color: "#667268", fontSize: 12 }}>Không có mặt hàng nào dưới ngưỡng an toàn.</p>}
             </section>
+            )}
 
+            {opsSubTab === "reports" && (
             <section style={{ marginBottom: 26 }}>
               <h3>💰 Báo cáo doanh thu</h3>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end", marginBottom: 12 }}>
@@ -2938,8 +2985,9 @@ export default function AdminPage() {
                 </>
               )}
             </section>
+            )}
 
-            {userRole === "admin" && profitReport && (
+            {opsSubTab === "reports" && userRole === "admin" && profitReport && (
               <section style={{ marginBottom: 26 }}>
                 <h3>📈 Lợi nhuận theo sản phẩm</h3>
                 <p style={{ fontSize: 13 }}>Doanh thu: <strong>{formatPrice(profitReport.revenue)}</strong> · Giá vốn: <strong>{formatPrice(profitReport.cost)}</strong> · Lợi nhuận: <strong style={{ color: "#1f6b33" }}>{formatPrice(profitReport.profit)}</strong></p>
@@ -2956,7 +3004,7 @@ export default function AdminPage() {
               </section>
             )}
 
-            {reconciliationRows.length > 0 && (
+            {opsSubTab === "reconcile" && reconciliationRows.length > 0 && (
               <section style={{ marginBottom: 26 }}>
                 <h3>🏦 Đối soát thanh toán SePay</h3>
                 <div className="admin-table-wrap">
@@ -2981,8 +3029,8 @@ export default function AdminPage() {
               </section>
             )}
 
-            {userRole === "admin" && auditRows.length > 0 && (
-              <details style={{ marginBottom: 26 }}>
+            {opsSubTab === "reconcile" && userRole === "admin" && auditRows.length > 0 && (
+              <details style={{ marginBottom: 26 }} open>
                 <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: 13 }}>🧾 Nhật ký thao tác quản trị ({auditRows.length})</summary>
                 <div className="admin-table-wrap" style={{ marginTop: 8 }}>
                   <table className="admin-table">
@@ -2995,7 +3043,7 @@ export default function AdminPage() {
               </details>
             )}
 
-            {["admin", "staff"].includes(userRole) && (
+            {opsSubTab === "coupons" && ["admin", "staff"].includes(userRole) && (
               <section>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
                   <div>

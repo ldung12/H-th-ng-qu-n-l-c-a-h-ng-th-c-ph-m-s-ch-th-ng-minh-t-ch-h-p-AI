@@ -340,6 +340,8 @@ export default function Home() {
   const [dietGoal, setDietGoal] = useState("");
   const [dietLoading, setDietLoading] = useState(false);
   const [dietError, setDietError] = useState("");
+  const [storeToast, setStoreToast] = useState("");
+  const toastTimerRef = useRef<number | null>(null);
   const [dietResult, setDietResult] = useState<{
     advice: string;
     model: string;
@@ -387,6 +389,12 @@ export default function Home() {
     textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
     textarea.style.overflowY = textarea.scrollHeight > maxHeight ? "auto" : "hidden";
   }, [reviewComment, reviewProductId]);
+
+  function showStoreToast(message: string) {
+    setStoreToast(message);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setStoreToast(""), 2000);
+  }
 
   async function runDietFilter(goalOverride?: string) {
     const goal = (goalOverride ?? dietGoal).trim();
@@ -1419,6 +1427,9 @@ export default function Home() {
       next[product.id] = quantity;
     }
     setCart(next);
+    if (change > 0) {
+      showStoreToast(`✓ Đã thêm ${product.name} vào giỏ (${next[product.id]})`);
+    }
     try {
       if (Object.keys(next).length > 0) {
         localStorage.setItem("gm_cart", JSON.stringify(next));
@@ -1432,6 +1443,14 @@ export default function Home() {
 
   return (
     <main>
+      <div className="top-announcement">
+        🌿 Nông sản tuyển chọn mỗi sáng · Tích điểm đổi quà · Thanh toán VietQR tự động
+      </div>
+      {storeToast && (
+        <div className="store-toast" role="status" aria-live="polite">
+          {storeToast}
+        </div>
+      )}
       <header className="site-header">
         <a className="brand" href="#" aria-label="GreenMart trang chủ">
           <span className="brand-mark">G</span>
@@ -1622,16 +1641,7 @@ export default function Home() {
               return (
                 <div
                   key={coupon.id}
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: 10,
-                    padding: "10px 12px",
-                    borderRadius: 12,
-                    border: "1px dashed #187342",
-                    background: "#f3faf0",
-                  }}
+                  className="coupon-ticket"
                 >
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 800, fontSize: 14, color: "#187342" }}>{coupon.code}</div>
@@ -1814,13 +1824,7 @@ export default function Home() {
 
         <section
           aria-label="AI Sàng lọc theo chế độ dinh dưỡng"
-          style={{
-            margin: "14px 0 22px",
-            padding: "14px 16px",
-            borderRadius: 14,
-            border: "1px solid #d5e3ce",
-            background: "#f8fbf6",
-          }}
+          className="diet-ai-box"
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
             <div>
@@ -1993,7 +1997,16 @@ export default function Home() {
           </div>
         )}
         {loading ? (
-          <div className="message-panel">Đang tải sản phẩm...</div>
+          <div className="product-grid" aria-label="Đang tải sản phẩm">
+            {Array.from({ length: 8 }).map((_, idx) => (
+              <div key={idx} className="skeleton-card">
+                <div className="skeleton-box" style={{ height: 150 }} />
+                <div className="skeleton-box" style={{ height: 14, width: "45%" }} />
+                <div className="skeleton-box" style={{ height: 18, width: "80%" }} />
+                <div className="skeleton-box" style={{ height: 32, marginTop: 6 }} />
+              </div>
+            ))}
+          </div>
         ) : filteredProducts.length ? (
           <>
           <div className="product-grid">
