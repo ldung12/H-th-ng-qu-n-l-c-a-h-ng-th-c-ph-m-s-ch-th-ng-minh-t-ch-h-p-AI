@@ -133,6 +133,20 @@ export default function CartPage() {
   const [paymentStatusMessage, setPaymentStatusMessage] = useState("");
   const [copiedField, setCopiedField] = useState("");
   const [qrSecondsLeft, setQrSecondsLeft] = useState<number | null>(null);
+  const [lastOrderCart, setLastOrderCart] = useState<Record<number, number>>({});
+
+  function restoreLastOrderCart() {
+    if (!Object.keys(lastOrderCart).length) return;
+    setCart(lastOrderCart);
+    setOrder(null);
+    setPaymentStatusMessage("");
+    setQrSecondsLeft(null);
+    try {
+      localStorage.setItem("gm_cart", JSON.stringify(lastOrderCart));
+    } catch {
+      // ignore
+    }
+  }
 
   function copyPaymentInfo(label: string, value: string) {
     if (!navigator.clipboard) return;
@@ -562,6 +576,11 @@ export default function CartPage() {
       });
       if (!response.ok) throw new Error(await responseError(response));
       const created = await response.json() as Order;
+      const snapshot: Record<number, number> = {};
+      for (const product of cartProducts) {
+        if ((cart[product.id] ?? 0) > 0) snapshot[product.id] = cart[product.id];
+      }
+      setLastOrderCart(snapshot);
       setOrder(created);
       setCart({});
       try {
@@ -643,7 +662,14 @@ export default function CartPage() {
                   <p>Đơn đã hết hạn hoặc bị hủy trước khi thanh toán được xác nhận.</p>
                 )}
               </div>
-              <Link className="btn-sm btn-secondary" href="/">Tiếp tục mua sắm</Link>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                {(order.payment_status === "failed" || qrSecondsLeft === 0) && Object.keys(lastOrderCart).length > 0 && (
+                  <button type="button" className="btn-sm btn-primary" onClick={restoreLastOrderCart}>
+                    🔄 Đặt lại đơn &amp; tạo QR mới
+                  </button>
+                )}
+                <Link className="btn-sm btn-secondary" href="/">Tiếp tục mua sắm</Link>
+              </div>
             </section>
             {order.payment_method === "sepay" && order.payment_status === "pending" && (
               <section className="cart-qr-payment" aria-label="Thanh toán bằng mã QR">
@@ -679,6 +705,13 @@ export default function CartPage() {
                     <p style={{ fontSize: 13, fontWeight: 700, color: qrSecondsLeft <= 120 ? "#b91c1c" : "#187342", margin: "4px 0" }}>
                       ⏱️ Thời gian còn lại: {String(Math.floor(qrSecondsLeft / 60)).padStart(2, "0")}:{String(qrSecondsLeft % 60).padStart(2, "0")}
                     </p>
+                  )}
+                  {qrSecondsLeft === 0 && Object.keys(lastOrderCart).length > 0 && (
+                    <div style={{ margin: "10px 0" }}>
+                      <button type="button" className="btn-sm btn-primary" onClick={restoreLastOrderCart}>
+                        🔄 Tạo lại đơn &amp; mã QR mới
+                      </button>
+                    </div>
                   )}
                   <small>Trang này tự kiểm tra trạng thái; đơn sẽ tự hủy nếu chưa thanh toán sau 15 phút.</small>
                 </div>
@@ -923,6 +956,22 @@ export default function CartPage() {
                       QR SePay chưa được cấu hình. Cấu hình tài khoản nhận tiền và webhook trong api/.env.
                     </small>
                   )}
+                  {(() => {
+                    const milestone = 200000;
+                    const progress = Math.min(100, Math.round((total / milestone) * 100));
+                    const remaining = Math.max(0, milestone - total);
+                    return (
+                      <div style={{ margin: "10px 0 4px", padding: "8px 10px", background: "#f4f9f2", border: "1px solid #d5e6d2", borderRadius: 10 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#173322", marginBottom: 6 }}>
+                          <span>{remaining === 0 ? "✓ Đã đạt mốc đơn ưu đãi 200.000đ" : `Mua thêm ${formatPrice(remaining)} để đạt mốc 200.000đ`}</span>
+                          <strong>{progress}%</strong>
+                        </div>
+                        <div style={{ height: 6, background: "#dcead9", borderRadius: 999, overflow: "hidden" }}>
+                          <div style={{ width: `${progress}%`, height: "100%", background: "#187342", borderRadius: 999, transition: "width 0.25s ease" }} />
+                        </div>
+                      </div>
+                    );
+                  })()}
                   <div className="cart-price-summary">
                     {productSavings > 0 && <div><span>Giá niêm yết</span><span>{formatPrice(originalTotal)}</span></div>}
                     {productSavings > 0 && <div className="saving"><span>Ưu đãi sản phẩm</span><strong>−{formatPrice(productSavings)}</strong></div>}

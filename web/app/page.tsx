@@ -36,6 +36,8 @@ interface Product {
   description: string;
   emoji: string;
   is_active: number;
+  avg_rating?: number;
+  review_count?: number;
 }
 
 interface OrderItemOut {
@@ -174,51 +176,64 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
 };
 
 const FALLBACK_PRODUCTS: Product[] = [
-  { id: 1, name: "Rau cải ngọt hữu cơ", category: "Rau củ", unit: "bó", price: 18000, stock: 42, min_stock: 20, origin: "Đà Lạt", description: "Rau cải ngọt trồng theo hướng hữu cơ, ít thuốc trừ sâu.", emoji: "🥬", is_active: 1 },
-  { id: 2, name: "Cà chua bi", category: "Rau củ", unit: "kg", price: 35000, stock: 28, min_stock: 15, origin: "Lâm Đồng", description: "Cà chua bi ngọt, thích hợp salad và sốt.", emoji: "🍅", is_active: 1 },
-  { id: 3, name: "Cà rốt baby", category: "Rau củ", unit: "kg", price: 32000, stock: 36, min_stock: 12, origin: "Đà Lạt", description: "Cà rốt nhỏ, giòn, giàu beta-carotene.", emoji: "🥕", is_active: 1 },
-  { id: 4, name: "Bông cải xanh", category: "Rau củ", unit: "kg", price: 42000, stock: 18, min_stock: 10, origin: "Đà Lạt", description: "Súp lơ xanh tươi, giàu chất xơ.", emoji: "🥦", is_active: 1 },
-  { id: 5, name: "Rau bina", category: "Rau củ", unit: "bó", price: 22000, stock: 24, min_stock: 12, origin: "Hà Nội", description: "Rau bina hữu cơ, phù hợp xào hoặc sinh tố.", emoji: "🥗", is_active: 1 },
-  { id: 6, name: "Khoai tây vàng", category: "Rau củ", unit: "kg", price: 25000, stock: 55, min_stock: 20, origin: "Đức Trọng", description: "Khoai tây vàng, dễ nấu canh và chiên.", emoji: "🥔", is_active: 1 },
-  { id: 7, name: "Hành tây", category: "Rau củ", unit: "kg", price: 22000, stock: 40, min_stock: 15, origin: "Phan Rang", description: "Hành tây tím ngọt nhẹ.", emoji: "🧅", is_active: 1 },
-  { id: 8, name: "Tỏi Lý Sơn", category: "Gia vị", unit: "kg", price: 85000, stock: 16, min_stock: 8, origin: "Lý Sơn", description: "Tỏi Lý Sơn thơm, dùng nấu ăn hàng ngày.", emoji: "🧄", is_active: 1 },
-  { id: 9, name: "Nấm hương tươi", category: "Rau củ", unit: "kg", price: 78000, stock: 12, min_stock: 8, origin: "Lâm Đồng", description: "Nấm hương tươi, umami đậm.", emoji: "🍄", is_active: 1 },
-  { id: 10, name: "Chuối sứ", category: "Trái cây", unit: "nải", price: 28000, stock: 30, min_stock: 12, origin: "Đồng Nai", description: "Chuối sứ chín cây, ngọt tự nhiên.", emoji: "🍌", is_active: 1 },
-  { id: 11, name: "Táo Envy", category: "Trái cây", unit: "kg", price: 89000, stock: 22, min_stock: 10, origin: "New Zealand", description: "Táo giòn, ngọt, ăn liền.", emoji: "🍎", is_active: 1 },
-  { id: 12, name: "Cam sành", category: "Trái cây", unit: "kg", price: 38000, stock: 34, min_stock: 15, origin: "Vĩnh Long", description: "Cam sành mọng nước, giàu vitamin C.", emoji: "🍊", is_active: 1 },
-  { id: 13, name: "Bơ booth", category: "Trái cây", unit: "kg", price: 65000, stock: 20, min_stock: 10, origin: "Đắk Lắk", description: "Bơ booth béo, làm salad hoặc sinh tố.", emoji: "🥑", is_active: 1 },
-  { id: 14, name: "Dâu tây Đà Lạt", category: "Trái cây", unit: "hộp", price: 95000, stock: 8, min_stock: 6, origin: "Đà Lạt", description: "Dâu tây trái vụ, ngọt chua hài hòa.", emoji: "🍓", is_active: 1 },
-  { id: 15, name: "Ức gà ta", category: "Thịt & hải sản", unit: "kg", price: 98000, stock: 14, min_stock: 10, origin: "Ba Vì", description: "Ức gà ta nuôi thả, ít mỡ.", emoji: "🍗", is_active: 1 },
-  { id: 16, name: "Cá hồi fillet", category: "Thịt & hải sản", unit: "kg", price: 289000, stock: 9, min_stock: 6, origin: "Na Uy", description: "Fillet cá hồi tươi, omega-3 cao.", emoji: "🐟", is_active: 1 },
-  { id: 17, name: "Đậu hũ organic", category: "Ngũ cốc", unit: "hộp", price: 18000, stock: 26, min_stock: 12, origin: "Hà Nội", description: "Đậu hũ làm từ đậu nành hữu cơ.", emoji: "🧈", is_active: 1 },
-  { id: 18, name: "Gạo lứt huyết rồng", category: "Ngũ cốc", unit: "kg", price: 42000, stock: 48, min_stock: 20, origin: "An Giang", description: "Gạo lứt huyết rồng, ăn kiêng tốt.", emoji: "🌾", is_active: 1 },
-  { id: 19, name: "Trứng gà đồi", category: "Sữa & trứng", unit: "vỉ 10", price: 42000, stock: 20, min_stock: 10, origin: "Ba Vì", description: "Trứng gà đồi, lòng đỏ đậm.", emoji: "🥚", is_active: 1 },
-  { id: 20, name: "Sữa hạnh nhân", category: "Sữa & trứng", unit: "hộp", price: 52000, stock: 18, min_stock: 8, origin: "Việt Nam", description: "Sữa hạnh nhân không đường.", emoji: "🥛", is_active: 1 },
-  { id: 21, name: "Dầu oliu extra virgin", category: "Gia vị", unit: "chai", price: 165000, stock: 11, min_stock: 5, origin: "Tây Ban Nha", description: "Dầu oliu ép lạnh, trộn salad.", emoji: "🫒", is_active: 1 },
-  { id: 22, name: "Nước mắm nhĩ", category: "Gia vị", unit: "chai", price: 68000, stock: 15, min_stock: 6, origin: "Phú Quốc", description: "Nước mắm nhĩ truyền thống.", emoji: "🫗", is_active: 1 },
+  { id: 1, name: "Rau cải ngọt hữu cơ", category: "Rau củ", unit: "bó", price: 12000, stock: 42, min_stock: 20, origin: "Đà Lạt", description: "Rau cải ngọt trồng theo hướng hữu cơ, ít thuốc trừ sâu.", emoji: "🥬", is_active: 1 },
+  { id: 2, name: "Cà chua bi", category: "Rau củ", unit: "kg", price: 25000, stock: 28, min_stock: 15, origin: "Lâm Đồng", description: "Cà chua bi ngọt, thích hợp salad và sốt.", emoji: "🍅", is_active: 1 },
+  { id: 3, name: "Cà rốt baby", category: "Rau củ", unit: "kg", price: 22000, stock: 36, min_stock: 12, origin: "Đà Lạt", description: "Cà rốt nhỏ, giòn, giàu beta-carotene.", emoji: "🥕", is_active: 1 },
+  { id: 4, name: "Bông cải xanh", category: "Rau củ", unit: "kg", price: 32000, stock: 18, min_stock: 10, origin: "Đà Lạt", description: "Súp lơ xanh tươi, giàu chất xơ.", emoji: "🥦", is_active: 1 },
+  { id: 5, name: "Rau bina", category: "Rau củ", unit: "bó", price: 15000, stock: 24, min_stock: 12, origin: "Hà Nội", description: "Rau bina hữu cơ, phù hợp xào hoặc sinh tố.", emoji: "🥗", is_active: 1 },
+  { id: 6, name: "Khoai tây vàng", category: "Rau củ", unit: "kg", price: 20000, stock: 55, min_stock: 20, origin: "Đức Trọng", description: "Khoai tây vàng, dễ nấu canh và chiên.", emoji: "🥔", is_active: 1 },
+  { id: 7, name: "Hành tây", category: "Rau củ", unit: "kg", price: 18000, stock: 40, min_stock: 15, origin: "Phan Rang", description: "Hành tây tím ngọt nhẹ.", emoji: "🧅", is_active: 1 },
+  { id: 8, name: "Tỏi Lý Sơn", category: "Gia vị", unit: "kg", price: 75000, stock: 16, min_stock: 8, origin: "Lý Sơn", description: "Tỏi Lý Sơn thơm, dùng nấu ăn hàng ngày.", emoji: "🧄", is_active: 1 },
+  { id: 9, name: "Nấm hương tươi", category: "Rau củ", unit: "kg", price: 60000, stock: 12, min_stock: 8, origin: "Lâm Đồng", description: "Nấm hương tươi, umami đậm.", emoji: "🍄", is_active: 1 },
+  { id: 10, name: "Chuối sứ", category: "Trái cây", unit: "nải", price: 20000, stock: 30, min_stock: 12, origin: "Đồng Nai", description: "Chuối sứ chín cây, ngọt tự nhiên.", emoji: "🍌", is_active: 1 },
+  { id: 11, name: "Táo Envy", category: "Trái cây", unit: "kg", price: 79000, stock: 22, min_stock: 10, origin: "New Zealand", description: "Táo giòn, ngọt, ăn liền.", emoji: "🍎", is_active: 1 },
+  { id: 12, name: "Cam sành", category: "Trái cây", unit: "kg", price: 25000, stock: 34, min_stock: 15, origin: "Vĩnh Long", description: "Cam sành mọng nước, giàu vitamin C.", emoji: "🍊", is_active: 1 },
+  { id: 13, name: "Bơ booth", category: "Trái cây", unit: "kg", price: 45000, stock: 20, min_stock: 10, origin: "Đắk Lắk", description: "Bơ booth béo, làm salad hoặc sinh tố.", emoji: "🥑", is_active: 1 },
+  { id: 14, name: "Dâu tây Đà Lạt", category: "Trái cây", unit: "hộp", price: 65000, stock: 8, min_stock: 6, origin: "Đà Lạt", description: "Dâu tây trái vụ, ngọt chua hài hòa.", emoji: "🍓", is_active: 1 },
+  { id: 15, name: "Ức gà ta", category: "Thịt & hải sản", unit: "kg", price: 75000, stock: 14, min_stock: 10, origin: "Ba Vì", description: "Ức gà ta nuôi thả, ít mỡ.", emoji: "🍗", is_active: 1 },
+  { id: 16, name: "Cá hồi fillet", category: "Thịt & hải sản", unit: "kg", price: 235000, stock: 9, min_stock: 6, origin: "Na Uy", description: "Fillet cá hồi tươi, omega-3 cao.", emoji: "🐟", is_active: 1 },
+  { id: 17, name: "Đậu hũ organic", category: "Ngũ cốc", unit: "hộp", price: 12000, stock: 26, min_stock: 12, origin: "Hà Nội", description: "Đậu hũ làm từ đậu nành hữu cơ.", emoji: "🧈", is_active: 1 },
+  { id: 18, name: "Gạo lứt huyết rồng", category: "Ngũ cốc", unit: "kg", price: 32000, stock: 48, min_stock: 20, origin: "An Giang", description: "Gạo lứt huyết rồng, ăn kiêng tốt.", emoji: "🌾", is_active: 1 },
+  { id: 19, name: "Trứng gà đồi", category: "Sữa & trứng", unit: "vỉ 10", price: 34000, stock: 20, min_stock: 10, origin: "Ba Vì", description: "Trứng gà đồi, lòng đỏ đậm.", emoji: "🥚", is_active: 1 },
+  { id: 20, name: "Sữa hạnh nhân", category: "Sữa & trứng", unit: "hộp", price: 39000, stock: 18, min_stock: 8, origin: "Việt Nam", description: "Sữa hạnh nhân không đường.", emoji: "🥛", is_active: 1 },
+  { id: 21, name: "Dầu oliu extra virgin", category: "Gia vị", unit: "chai", price: 125000, stock: 11, min_stock: 5, origin: "Tây Ban Nha", description: "Dầu oliu ép lạnh, trộn salad.", emoji: "🫒", is_active: 1 },
+  { id: 22, name: "Nước mắm nhĩ", category: "Gia vị", unit: "chai", price: 52000, stock: 15, min_stock: 6, origin: "Phú Quốc", description: "Nước mắm nhĩ truyền thống.", emoji: "🫗", is_active: 1 },
 ];
 
 const PRODUCT_IMAGES_BY_NAME: Record<string, string> = {
   "Rau cải ngọt hữu cơ": "/products/greens.webp",
+  "Rau muống sạch": "/products/greens.webp",
+  "Cải thìa hữu cơ": "/products/greens.webp",
   "Cà chua bi": "/products/tomatoes.webp",
   "Cà rốt baby": "/products/carrots.webp",
   "Bông cải xanh": "/products/broccoli.webp",
+  "Măng tây xanh": "/products/broccoli.webp",
   "Rau bina": "/products/spinach.webp",
   "Khoai tây vàng": "/products/potatoes.webp",
   "Hành tây": "/products/onions.webp",
   "Tỏi Lý Sơn": "/products/garlic.webp",
   "Nấm hương tươi": "/products/mushrooms.webp",
+  "Nấm đùi gà": "/products/mushrooms.webp",
   "Chuối sứ": "/products/bananas.webp",
   "Táo Envy": "/products/apples.webp",
+  "Ổi nữ hoàng": "/products/apples.webp",
+  "Lê Hàn Quốc": "/products/apples.webp",
   "Cam sành": "/products/oranges.webp",
+  "Chanh dây Đà Lạt": "/products/oranges.webp",
   "Bơ booth": "/products/avocado.webp",
+  "Bơ sáp 034": "/products/avocado.webp",
   "Dâu tây Đà Lạt": "/products/strawberries.webp",
   "Ức gà ta": "/products/chicken.webp",
   "Cá hồi fillet": "/products/salmon.webp",
+  "Cá thu cắt khúc": "/products/salmon.webp",
+  "Mực ống tươi": "/products/salmon.webp",
   "Đậu hũ organic": "/products/tofu.webp",
   "Gạo lứt huyết rồng": "/products/rice.webp",
   "Trứng gà đồi": "/products/eggs.webp",
+  "Trứng vịt đồng": "/products/eggs.webp",
   "Sữa hạnh nhân": "/products/milk.webp",
+  "Sữa chua Hy Lạp ít đường": "/products/milk.webp",
+  "Sữa đậu nành không đường": "/products/milk.webp",
   "Dầu oliu extra virgin": "/products/oil.webp",
   "Nước mắm nhĩ": "/products/oil.webp",
   "Bí đỏ hồ lô": "/products/pumpkin.webp",
@@ -227,6 +242,8 @@ const PRODUCT_IMAGES_BY_NAME: Record<string, string> = {
   "Tôm sú tươi": "/products/salmon.webp",
   "Cá basa phi lê": "/products/salmon.webp",
   "Thịt bò thăn": "/products/beef.webp",
+  "Thịt nạc thăn heo sạch": "/products/beef.webp",
+  "Sườn non heo": "/products/beef.webp",
   "Ức vịt phi lê": "/products/chicken.webp",
   "Dưa leo hữu cơ": "/products/greens.webp",
   "Đậu que tươi": "/products/spinach.webp",
@@ -2027,7 +2044,14 @@ export default function Home() {
                       {product.name}
                     </Link>
                   </h3>
-                  <p className="product-origin">🌿 {product.origin}</p>
+                  <p className="product-origin">
+                    🌿 {product.origin}
+                    {product.review_count ? (
+                      <span style={{ marginLeft: 8, color: "#b45309", fontWeight: 700 }}>
+                        ★ {product.avg_rating?.toFixed(1)} ({product.review_count})
+                      </span>
+                    ) : null}
+                  </p>
                   <p className="product-description">{product.description}</p>
                   <div className="product-buy-row">
                     <p className="product-price">

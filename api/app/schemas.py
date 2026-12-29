@@ -79,6 +79,8 @@ class InventoryLotUpdate(BaseModel):
 class ProductOut(ProductBase):
     id: int
     promotion_discount_percent: float = 0
+    avg_rating: float = 0
+    review_count: int = 0
 
     model_config = {"from_attributes": True}
 

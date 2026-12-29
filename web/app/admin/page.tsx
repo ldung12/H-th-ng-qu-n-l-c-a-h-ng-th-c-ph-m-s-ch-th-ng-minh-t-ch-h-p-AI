@@ -392,6 +392,13 @@ export default function AdminPage() {
   const [editLotTarget, setEditLotTarget] = useState<InventoryLot | null>(null);
   const [editLotCode, setEditLotCode] = useState("");
   const [editLotExpiry, setEditLotExpiry] = useState("");
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
 
   // Form states for Create/Edit
   const [formData, setFormData] = useState({
@@ -809,7 +816,15 @@ export default function AdminPage() {
         smartFetch("/auth/permissions", { headers: { Authorization: `Bearer ${token}` } }),
           smartFetch("/inventory/lots", { headers: { Authorization: `Bearer ${token}` } }),
         smartFetch("/payments/reconciliation", { headers: { Authorization: `Bearer ${token}` } }),
-        smartFetch("/reports/profit", { headers: { Authorization: `Bearer ${token}` } }),
+        smartFetch(
+          reportStartDate && reportEndDate
+            ? `/reports/profit?${new URLSearchParams({
+                start_date: `${reportStartDate}T00:00:00`,
+                end_date: `${reportEndDate}T00:00:00`,
+              })}`
+            : "/reports/profit",
+          { headers: { Authorization: `Bearer ${token}` } },
+        ),
         userRole === "admin"
           ? smartFetch("/admin/audit?limit=100", { headers: { Authorization: `Bearer ${token}` } })
           : Promise.resolve(null),
@@ -882,11 +897,19 @@ export default function AdminPage() {
       end_date: `${reportEndDate}T00:00:00`,
     });
     try {
-      const response = await smartFetch(`/reports/sales?${params}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!response.ok) throw new Error(await responseError(response));
-      setSalesReport(await response.json());
+      const [salesRes, profitRes] = await Promise.all([
+        smartFetch(`/reports/sales?${params}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        userRole === "admin"
+          ? smartFetch(`/reports/profit?${params}`, {
+              headers: { Authorization: `Bearer ${token}` },
+            })
+          : Promise.resolve(null),
+      ]);
+      if (!salesRes.ok) throw new Error(await responseError(salesRes));
+      setSalesReport(await salesRes.json());
+      if (profitRes?.ok) setProfitReport(await profitRes.json());
     } catch (error: unknown) {
       notify("error", error instanceof Error ? error.message : "Không tải được báo cáo doanh thu.");
     }
@@ -1032,19 +1055,26 @@ export default function AdminPage() {
     }
   };
 
-  const markPaymentRefunded = async (orderId: number) => {
-    if (!token || !window.confirm(`Xác nhận đã hoàn tiền cho đơn #${orderId}?`)) return;
-    try {
-      const response = await smartFetch(`/payments/orders/${orderId}/refund`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!response.ok) throw new Error(await responseError(response));
-      notify("success", `Đã đánh dấu hoàn tiền đơn #${orderId}.`);
-      await Promise.all([fetchOperations(), fetchOrders()]);
-    } catch (error: unknown) {
-      notify("error", error instanceof Error ? error.message : "Không thể cập nhật hoàn tiền.");
-    }
+  const markPaymentRefunded = (orderId: number) => {
+    if (!token) return;
+    setConfirmDialog({
+      title: `💸 Xác nhận hoàn tiền đơn #${orderId}`,
+      message: `Xác nhận đã hoàn tiền cho đơn hàng #${orderId}?`,
+      confirmLabel: "Xác nhận hoàn tiền",
+      onConfirm: async () => {
+        try {
+          const response = await smartFetch(`/payments/orders/${orderId}/refund`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (!response.ok) throw new Error(await responseError(response));
+          notify("success", `Đã đánh dấu hoàn tiền đơn #${orderId}.`);
+          await Promise.all([fetchOperations(), fetchOrders()]);
+        } catch (error: unknown) {
+          notify("error", error instanceof Error ? error.message : "Không thể cập nhật hoàn tiền.");
+        }
+      },
+    });
   };
 
   const printOrderReceipt = (order: OrderOut) => {
@@ -1062,24 +1092,31 @@ export default function AdminPage() {
     win.document.close();
   };
 
-  const deleteInventoryLot = async (lot: InventoryLot) => {
+  const deleteInventoryLot = (lot: InventoryLot) => {
     if (!token) return;
     const remaining = lot.quantity_remaining;
     const message = remaining > 0
-      ? `Xóa lô ${lot.lot_code || `#${lot.id}`} và trừ ${remaining} sản phẩm khỏi tồn kho?`
-      : `Xóa lô ${lot.lot_code || `#${lot.id}`} khỏi danh sách?`;
-    if (!window.confirm(message)) return;
-    try {
-      const response = await smartFetch(`/inventory/lots/${lot.id}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!response.ok) throw new Error(await responseError(response));
-      notify("success", "Đã xóa lô hàng.");
-      await Promise.all([fetchOperations(), loadAllData()]);
-    } catch (error: unknown) {
-      notify("error", error instanceof Error ? error.message : "Không thể xóa lô hàng.");
-    }
+      ? `Xóa lô ${lot.lot_code || `#${lot.id}`} (${lot.product_name}) và trừ ${remaining} sản phẩm khỏi tồn kho?`
+      : `Xóa lô ${lot.lot_code || `#${lot.id}`} (${lot.product_name}) khỏi danh sách?`;
+    setConfirmDialog({
+      title: "🗑️ Xóa lô hàng",
+      message,
+      confirmLabel: "Xác nhận xóa",
+      danger: true,
+      onConfirm: async () => {
+        try {
+          const response = await smartFetch(`/inventory/lots/${lot.id}`, {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (!response.ok) throw new Error(await responseError(response));
+          notify("success", "Đã xóa lô hàng.");
+          await Promise.all([fetchOperations(), loadAllData()]);
+        } catch (error: unknown) {
+          notify("error", error instanceof Error ? error.message : "Không thể xóa lô hàng.");
+        }
+      },
+    });
   };
 
   const updateOrderStatus = async (order: OrderOut, status: string, explicitReason?: string) => {
@@ -2989,7 +3026,10 @@ export default function AdminPage() {
 
             {opsSubTab === "reports" && userRole === "admin" && profitReport && (
               <section style={{ marginBottom: 26 }}>
-                <h3>📈 Lợi nhuận theo sản phẩm</h3>
+                <h3>
+                  📈 Lợi nhuận theo sản phẩm
+                  {reportStartDate && reportEndDate ? ` (${reportStartDate} → ${reportEndDate})` : ""}
+                </h3>
                 <p style={{ fontSize: 13 }}>Doanh thu: <strong>{formatPrice(profitReport.revenue)}</strong> · Giá vốn: <strong>{formatPrice(profitReport.cost)}</strong> · Lợi nhuận: <strong style={{ color: "#1f6b33" }}>{formatPrice(profitReport.profit)}</strong></p>
                 {profitReport.products.length > 0 && (
                   <div className="admin-table-wrap">
@@ -4229,6 +4269,38 @@ export default function AdminPage() {
               <button type="submit" className="btn-sm btn-primary">Lưu thay đổi</button>
             </div>
           </form>
+        </div>
+      )}
+
+      {confirmDialog && (
+        <div
+          className="admin-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setConfirmDialog(null);
+          }}
+        >
+          <div className="admin-modal" role="dialog" aria-modal="true">
+            <h3>{confirmDialog.title}</h3>
+            <p style={{ fontSize: 14, color: "#445448", margin: "10px 0 18px" }}>
+              {confirmDialog.message}
+            </p>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+              <button type="button" className="btn-sm btn-secondary" onClick={() => setConfirmDialog(null)}>
+                Hủy
+              </button>
+              <button
+                type="button"
+                className={confirmDialog.danger ? "btn-sm btn-danger" : "btn-sm btn-primary"}
+                onClick={() => {
+                  const action = confirmDialog.onConfirm;
+                  setConfirmDialog(null);
+                  void action();
+                }}
+              >
+                {confirmDialog.confirmLabel}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

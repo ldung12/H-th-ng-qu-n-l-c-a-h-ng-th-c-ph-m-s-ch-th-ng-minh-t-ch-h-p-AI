@@ -87,16 +87,30 @@ def serialize_product(
     product: Product,
     campaign: PromotionCampaign,
     today: date | None = None,
+    rating_info: tuple[float, int] | None = None,
 ) -> dict[str, object]:
     result = ProductOut.model_validate(product).model_dump()
     result["promotion_discount_percent"] = daily_promotion_percent(
         product.id, campaign, today
     )
+    if rating_info:
+        result["avg_rating"] = round(float(rating_info[0]), 1)
+        result["review_count"] = int(rating_info[1])
     return result
 
 
 def serialize_products(
-    products: list[Product], campaign: PromotionCampaign
+    products: list[Product],
+    campaign: PromotionCampaign,
+    ratings_by_product: dict[int, tuple[float, int]] | None = None,
 ) -> list[dict[str, object]]:
     today = business_today()
-    return [serialize_product(product, campaign, today) for product in products]
+    return [
+        serialize_product(
+            product,
+            campaign,
+            today,
+            ratings_by_product.get(product.id) if ratings_by_product else None,
+        )
+        for product in products
+    ]

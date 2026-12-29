@@ -68,8 +68,18 @@ def list_products(
         "stock_desc": (Product.stock.desc(), Product.name),
     }[sort]
     products = query.order_by(*ordering).all()
+    ratings_by_product = {
+        pid: (float(avg_r or 0), int(cnt or 0))
+        for pid, avg_r, cnt in db.query(
+            ProductReview.product_id,
+            func.avg(ProductReview.rating),
+            func.count(ProductReview.id),
+        )
+        .group_by(ProductReview.product_id)
+        .all()
+    }
     campaign = ensure_promotion_campaign(db)
-    return serialize_products(products, campaign)
+    return serialize_products(products, campaign, ratings_by_product)
 
 
 @router.get("/categories", response_model=list[CategoryOut])
@@ -379,7 +389,11 @@ def get_product(
     if not product or (not product.is_active and (user is None or not has_permission(user, "products:write"))):
         raise HTTPException(status_code=404, detail="Không tìm thấy mặt hàng")
     campaign = ensure_promotion_campaign(db)
-    return serialize_product(product, campaign)
+    avg_r, cnt = db.query(
+        func.coalesce(func.avg(ProductReview.rating), 0),
+        func.count(ProductReview.id),
+    ).filter(ProductReview.product_id == product.id).one()
+    return serialize_product(product, campaign, rating_info=(float(avg_r or 0), int(cnt or 0)))
 
 
 @router.post("", response_model=ProductOut)
@@ -414,7 +428,11 @@ def create_product(
     db.commit()
     db.refresh(product)
     campaign = ensure_promotion_campaign(db)
-    return serialize_product(product, campaign)
+    avg_r, cnt = db.query(
+        func.coalesce(func.avg(ProductReview.rating), 0),
+        func.count(ProductReview.id),
+    ).filter(ProductReview.product_id == product.id).one()
+    return serialize_product(product, campaign, rating_info=(float(avg_r or 0), int(cnt or 0)))
 
 
 @router.put("/{product_id}", response_model=ProductOut)
@@ -479,7 +497,11 @@ def update_product(
         raise HTTPException(status_code=409, detail="Tên mặt hàng đã tồn tại") from exc
     db.refresh(product)
     campaign = ensure_promotion_campaign(db)
-    return serialize_product(product, campaign)
+    avg_r, cnt = db.query(
+        func.coalesce(func.avg(ProductReview.rating), 0),
+        func.count(ProductReview.id),
+    ).filter(ProductReview.product_id == product.id).one()
+    return serialize_product(product, campaign, rating_info=(float(avg_r or 0), int(cnt or 0)))
 
 
 @router.post("/batch-restock")
@@ -524,7 +546,11 @@ def restock_product(
     db.commit()
     db.refresh(product)
     campaign = ensure_promotion_campaign(db)
-    return serialize_product(product, campaign)
+    avg_r, cnt = db.query(
+        func.coalesce(func.avg(ProductReview.rating), 0),
+        func.count(ProductReview.id),
+    ).filter(ProductReview.product_id == product.id).one()
+    return serialize_product(product, campaign, rating_info=(float(avg_r or 0), int(cnt or 0)))
 
 
 @router.delete("/{product_id}")

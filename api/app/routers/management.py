@@ -285,10 +285,26 @@ def export_orders_report(
 
 @router.get("/reports/profit")
 def profit_report(
+    start_date: datetime | None = Query(default=None),
+    end_date: datetime | None = Query(default=None),
     db: Session = Depends(get_db),
     _: User | dict = Depends(require_permission("reports:read")),
 ):
-    paid_orders = db.query(Order).filter(Order.status != "cancelled", and_(Order.payment_method == "sepay", Order.payment_status == "paid")).all()
+    query = db.query(Order).filter(
+        Order.status != "cancelled",
+        and_(Order.payment_method == "sepay", Order.payment_status == "paid"),
+    )
+    if start_date is not None:
+        query = query.filter(Order.created_at >= _to_utc_naive(_business_datetime(start_date)))
+    if end_date is not None:
+        local_end = _business_datetime(end_date)
+        end_exclusive = (
+            datetime.combine(local_end.date() + timedelta(days=1), time.min, tzinfo=BUSINESS_TIMEZONE)
+            if local_end.time() == time.min
+            else local_end
+        )
+        query = query.filter(Order.created_at < _to_utc_naive(end_exclusive))
+    paid_orders = query.all()
     revenue = sum(order.total for order in paid_orders)
     cost = 0.0
     by_product: dict[str, dict[str, float | int]] = {}
