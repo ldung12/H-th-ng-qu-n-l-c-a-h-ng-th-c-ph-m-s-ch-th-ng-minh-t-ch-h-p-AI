@@ -4601,3 +4601,305 @@ body {
   border: 1px solid #dde8da;
   box-shadow: 0 28px 64px rgba(10, 36, 20, 0.24);
 }
+
+/* ============================================================================
+   HERO BENTO SHOWCASE, CARD ACTIONS & RICH FOOTER
+   ============================================================================ */
+.hero-highlight {
+  background: linear-gradient(120deg, #bbf7d0 0%, #fde68a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.hero-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 13px 20px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
+  color: #f4fbf3;
+  font-size: 14px;
+  font-weight: 700;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.hero-secondary-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  transform: translateY(-2px);
+}
+
+.hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.hero-stats > div {
+  display: grid;
+  gap: 2px;
+}
+
+.hero-stats strong {
+  color: #fde68a;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.hero-stats span {
+  color: rgba(236, 250, 240, 0.78);
+  font-size: 12px;
+}
+
+.hero-bento {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.25fr 0.9fr;
+  gap: 12px;
+  height: 360px;
+  z-index: 1;
+}
+
+.hero-bento-main {
+  position: relative;
+  border-radius: 26px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 24px 48px rgba(5, 28, 15, 0.35);
+}
+
+.hero-bento-overlay {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 20px 18px 18px;
+  background: linear-gradient(180deg, transparent 0%, rgba(7, 31, 18, 0.88) 100%);
+  color: #fff;
+  display: grid;
+  gap: 3px;
+}
+
+.hero-bento-tag {
+  display: inline-block;
+  width: fit-content;
+  background: rgba(167, 243, 208, 0.22);
+  border: 1px solid rgba(167, 243, 208, 0.45);
+  color: #bbf7d0;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+}
+
+.hero-bento-overlay strong {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.hero-bento-overlay small {
+  font-size: 12px;
+  color: rgba(236, 253, 245, 0.82);
+}
+
+.hero-bento-side {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 12px;
+}
+
+.hero-bento-mini {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 14px 30px rgba(5, 28, 15, 0.28);
+}
+
+.hero-bento-mini-label {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(11, 41, 25, 0.78);
+  backdrop-filter: blur(8px);
+  color: #f4fbf3;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.hero-trust-float {
+  position: absolute;
+  top: -12px;
+  right: -10px;
+  background: #ffffff;
+  color: #133120;
+  padding: 10px 14px;
+  border-radius: 16px;
+  box-shadow: 0 16px 32px rgba(8, 36, 20, 0.26);
+  display: grid;
+  gap: 1px;
+  animation: gmFloatSlow 5s ease-in-out infinite;
+}
+
+.hero-trust-float span {
+  color: #b45309;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.hero-trust-float small {
+  font-size: 11px;
+  color: #556458;
+  font-weight: 600;
+}
+
+.product-fav-fab {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(8px);
+  color: #536658;
+  font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 14px rgba(17, 48, 29, 0.14);
+  transition: transform 0.16s ease, color 0.16s ease, background 0.16s ease;
+  z-index: 2;
+}
+
+.product-fav-fab:hover {
+  transform: scale(1.1);
+  background: #ffffff;
+}
+
+.product-fav-fab.active {
+  color: #dc2626;
+  background: #fff1f2;
+  border-color: #fecdd3;
+}
+
+.add-pill-button {
+  border: 0;
+  border-radius: 999px;
+  padding: 9px 16px;
+  background: linear-gradient(135deg, #1b8147 0%, #125f34 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 14px rgba(18, 95, 52, 0.24);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.add-pill-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 20px rgba(18, 95, 52, 0.32);
+}
+
+.add-pill-button:disabled {
+  background: #cbd5cb;
+  color: #5f6f61;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.product-card-meta-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #e5ede3;
+}
+
+.site-footer-rich {
+  margin-top: 48px;
+  background: linear-gradient(135deg, #0b2c1d 0%, #134a2f 100%);
+  color: #e6f4ea;
+  padding: 40px max(5vw, calc((100vw - 1220px) / 2)) 24px;
+}
+
+.site-footer-inner {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: 32px;
+  padding-bottom: 26px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.footer-col {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.footer-col strong {
+  color: #ffffff;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+
+.footer-col a,
+.footer-col span {
+  color: rgba(236, 253, 245, 0.78);
+}
+
+.footer-col a:hover {
+  color: #bbf7d0;
+}
+
+.site-footer-bottom {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 18px;
+  font-size: 12px;
+  color: rgba(236, 253, 245, 0.65);
+}
+
+@media (max-width: 900px) {
+  .hero-bento {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .hero-bento-main {
+    min-height: 220px;
+  }
+
+  .hero-bento-side {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto;
+    min-height: 130px;
+  }
+
+  .site-footer-inner {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+}

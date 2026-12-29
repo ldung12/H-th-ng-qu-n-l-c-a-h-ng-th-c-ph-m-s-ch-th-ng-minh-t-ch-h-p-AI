@@ -1593,34 +1593,48 @@ export default function Home() {
               <small>Đến hết {formatCampaignDate(promotionInfo.last_day)}</small>
             </div>
           )}
-          <h1>Thực phẩm tươi,<br />cho ngày thêm xanh.</h1>
+          <h1>Thực phẩm tươi,<br /><span className="hero-highlight">cho ngày thêm xanh.</span></h1>
           <p>
             Chọn thực phẩm sạch từ những nhà vườn uy tín, giao tận tay để bữa
             cơm nhà luôn tròn vị.
           </p>
-          <a className="primary-button hero-button" href="#san-pham">
-            Khám phá sản phẩm <span aria-hidden="true">→</span>
-          </a>
-          <div className="hero-note">
-            <span aria-hidden="true">✦</span> Nguồn gốc rõ ràng
-            <span aria-hidden="true">✦</span> Tươi ngon tuyển chọn
+          <div className="hero-actions">
+            <a className="primary-button hero-button" href="#san-pham">
+              Khám phá sản phẩm <span aria-hidden="true">→</span>
+            </a>
+            <a className="hero-secondary-btn" href="#ai-dinh-duong">
+              🥗 AI Chọn thực đơn
+            </a>
+          </div>
+          <div className="hero-stats">
+            <div><strong>{products.length || 68}+</strong><span>Nông sản sạch</span></div>
+            <div><strong>100%</strong><span>VietQR tự động</span></div>
+            <div><strong>AI 24/7</strong><span>Tư vấn dinh dưỡng</span></div>
           </div>
         </div>
-        <div className="hero-art" aria-hidden="true">
-          <span className="hero-sun" />
-          <span className="hero-leaf leaf-one">
-            <Image src="/products/greens.webp" alt="" fill sizes="120px" style={{ objectFit: "cover" }} />
-          </span>
-          <span className="hero-leaf leaf-two">
-            <Image src="/products/avocado.webp" alt="" fill sizes="120px" style={{ objectFit: "cover" }} />
-          </span>
-          <span className="hero-leaf leaf-three">
-            <Image src="/products/tomatoes.webp" alt="" fill sizes="120px" style={{ objectFit: "cover" }} />
-          </span>
-          <span className="hero-leaf leaf-four">
-            <Image src="/products/carrots.webp" alt="" fill sizes="120px" style={{ objectFit: "cover" }} />
-          </span>
-          <span className="hero-caption">Tươi lành từ thiên nhiên</span>
+        <div className="hero-bento" aria-hidden="true">
+          <div className="hero-bento-main">
+            <Image src="/products/greens.webp" alt="" fill sizes="320px" style={{ objectFit: "cover" }} />
+            <div className="hero-bento-overlay">
+              <span className="hero-bento-tag">🌿 Thu hoạch sáng nay</span>
+              <strong>Rau củ hữu cơ Đà Lạt</strong>
+              <small>Chuẩn VietGAP · Không dư lượng</small>
+            </div>
+          </div>
+          <div className="hero-bento-side">
+            <div className="hero-bento-mini">
+              <Image src="/products/avocado.webp" alt="" fill sizes="180px" style={{ objectFit: "cover" }} />
+              <div className="hero-bento-mini-label">🥑 Trái cây tuyển chọn</div>
+            </div>
+            <div className="hero-bento-mini">
+              <Image src="/products/tomatoes.webp" alt="" fill sizes="180px" style={{ objectFit: "cover" }} />
+              <div className="hero-bento-mini-label">🍅 Tươi ngon mỗi bữa</div>
+            </div>
+          </div>
+          <div className="hero-trust-float">
+            <span>★ 4.9/5</span>
+            <small>Khách hàng hài lòng</small>
+          </div>
         </div>
       </section>
 
@@ -1628,6 +1642,7 @@ export default function Home() {
         <div><span>🌱</span><p><strong>Chọn lọc kỹ càng</strong><small>Ưu tiên nông sản chất lượng</small></p></div>
         <div><span>📍</span><p><strong>Rõ ràng nguồn gốc</strong><small>Thông tin minh bạch từng món</small></p></div>
         <div><span>🚚</span><p><strong>Giao hàng tận nơi</strong><small>Đặt hàng nhanh, tiện lợi</small></p></div>
+        <div><span>🤖</span><p><strong>Trợ lý AI thông minh</strong><small>Lọc dinh dưỡng &amp; gợi ý món</small></p></div>
       </section>
 
       {availableCoupons.length > 0 && (
@@ -1793,17 +1808,29 @@ export default function Home() {
         </div>
 
         <div className="category-list" aria-label="Lọc theo danh mục">
-          {categories.map((item) => (
-            <button
-              aria-pressed={category === item}
-              className={category === item ? "category-chip active" : "category-chip"}
-              key={item}
-              onClick={() => { setProductPage(1); setCategory(item); }}
-              type="button"
-            >
-              {item}
-            </button>
-          ))}
+          {categories.map((item) => {
+            const catIcon =
+              item === "Tất cả" ? "🌿"
+                : item.includes("Rau") ? "🥬"
+                  : item.includes("Trái") ? "🍎"
+                    : item.includes("Thịt") || item.includes("Hải") ? "🥩"
+                      : item.includes("Hạt") || item.includes("Ngũ") ? "🌾"
+                        : item.includes("Gia") ? "🧂"
+                          : item.includes("Sữa") || item.includes("Trứng") ? "🥛"
+                            : "🛒";
+            return (
+              <button
+                aria-pressed={category === item}
+                className={category === item ? "category-chip active" : "category-chip"}
+                key={item}
+                onClick={() => { setProductPage(1); setCategory(item); }}
+                type="button"
+              >
+                <span aria-hidden="true" style={{ marginRight: 6 }}>{catIcon}</span>
+                {item}
+              </button>
+            );
+          })}
         </div>
         <div className="shop-toolbar">
           <div className="price-range" aria-label="Lọc khoảng giá">
@@ -1840,6 +1867,7 @@ export default function Home() {
         </div>
 
         <section
+          id="ai-dinh-duong"
           aria-label="AI Sàng lọc theo chế độ dinh dưỡng"
           className="diet-ai-box"
         >
@@ -2033,8 +2061,19 @@ export default function Home() {
                   <ProductPhoto product={product} />
                   {(product.stock <= product.min_stock || getDiscountPercent(product) > 0) && (
                     <span className="stock-tag">
-                      {getDiscountPercent(product) > 0 ? `Giảm ${getDiscountPercent(product)}%` : "Sắp hết"}
+                      {getDiscountPercent(product) > 0 ? `-${getDiscountPercent(product)}%` : "Sắp hết"}
                     </span>
+                  )}
+                  {canShop && (
+                    <button
+                      type="button"
+                      className={`product-fav-fab ${favoriteIds.includes(product.id) ? "active" : ""}`}
+                      aria-label={favoriteIds.includes(product.id) ? "Bỏ yêu thích" : "Thêm yêu thích"}
+                      title={favoriteIds.includes(product.id) ? "Đã yêu thích" : "Yêu thích"}
+                      onClick={() => void toggleWishlist(product.id)}
+                    >
+                      {favoriteIds.includes(product.id) ? "♥" : "♡"}
+                    </button>
                   )}
                 </div>
                 <div className="product-info">
@@ -2056,32 +2095,48 @@ export default function Home() {
                   <div className="product-buy-row">
                     <p className="product-price">
                       {getProductPrice(product) < product.price && (
-                        <span style={{ display: "block", color: "#778379", fontSize: 12, textDecoration: "line-through" }}>
+                        <span style={{ display: "block", color: "#8c9a8e", fontSize: 12, fontWeight: 500, textDecoration: "line-through" }}>
                           {formatPrice(product.price)}
                         </span>
                       )}
                       {formatPrice(getProductPrice(product))} <span>/ {product.unit}</span>
                     </p>
                     {canShop && (
-                      <button
-                        aria-label={`Thêm ${product.name} vào giỏ`}
-                        className="add-button"
-                        disabled={product.stock <= (cart[product.id] ?? 0)}
-                        onClick={() => changeQuantity(product, 1)}
-                        type="button"
-                      >
-                        {product.stock <= (cart[product.id] ?? 0) ? "Hết hàng" : "+"}
-                      </button>
+                      product.stock <= 0 ? (
+                        <button className="add-pill-button" disabled type="button">Hết hàng</button>
+                      ) : (cart[product.id] ?? 0) > 0 ? (
+                        <div className="card-qty-control">
+                          <button type="button" onClick={() => changeQuantity(product, -1)} aria-label="Giảm">−</button>
+                          <span>{cart[product.id]}</span>
+                          <button
+                            type="button"
+                            disabled={(cart[product.id] ?? 0) >= product.stock}
+                            onClick={() => changeQuantity(product, 1)}
+                            aria-label="Tăng"
+                          >
+                            +
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          aria-label={`Thêm ${product.name} vào giỏ`}
+                          className="add-pill-button"
+                          onClick={() => changeQuantity(product, 1)}
+                          type="button"
+                        >
+                          ＋ Thêm
+                        </button>
+                      )
                     )}
                   </div>
                   {canShop && (
-                    <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                      <button type="button" className="btn-sm btn-secondary" onClick={() => void toggleWishlist(product.id)}>
-                        {favoriteIds.includes(product.id) ? "♥ Đã thích" : "♡ Yêu thích"}
-                      </button>
-                      <button type="button" className="btn-sm btn-secondary" onClick={() => void openProductReviews(product.id)}>
+                    <div className="product-card-meta-actions">
+                      <button type="button" className="text-button" style={{ fontSize: 12 }} onClick={() => void openProductReviews(product.id)}>
                         ★ Đánh giá
                       </button>
+                      <Link href={`/products/${product.id}`} className="text-button" style={{ fontSize: 12 }}>
+                        Chi tiết →
+                      </Link>
                     </div>
                   )}
                   {reviewProductId === product.id && (
@@ -2192,19 +2247,37 @@ export default function Home() {
           <strong>{formatPrice(cartItems.reduce((sum, product) => sum + getProductPrice(product) * (cart[product.id] ?? 0), 0))}</strong>
         </Link>
       )}
-      <footer className="site-footer">
-        <a className="brand footer-brand" href="#">
-          <span className="brand-mark">G</span>
-          <span><strong>greenmart</strong><small>Ăn xanh, sống lành</small></span>
-        </a>
-        <p>Thực phẩm tươi sạch, an toàn cho mọi bữa cơm gia đình.</p>
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          {(isAdmin || isStaff) && (
-            <Link href="/admin" className="admin-link-pill">
-              {isAdmin ? "⚙️ Cổng Quản trị viên" : "👔 Cổng nhân viên"}
-            </Link>
-          )}
-          <span>© 2026 GreenMart Smart Food</span>
+      <footer className="site-footer-rich">
+        <div className="site-footer-inner">
+          <div>
+            <a className="brand footer-brand" href="#">
+              <span className="brand-mark">G</span>
+              <span><strong style={{ color: "#fff" }}>greenmart</strong><small style={{ color: "#a7f3d0" }}>Ăn xanh, sống lành</small></span>
+            </a>
+            <p style={{ marginTop: 12, fontSize: 13, color: "rgba(236, 253, 245, 0.78)", maxWidth: 320, lineHeight: 1.6 }}>
+              Nông sản sạch tuyển chọn mỗi sáng từ các nhà vườn uy tín, tích hợp AI gợi ý thực đơn và thanh toán VietQR tự động.
+            </p>
+          </div>
+          <div className="footer-col">
+            <strong>Khám phá</strong>
+            <a href="#san-pham">Gian hàng hôm nay</a>
+            <a href="#ai-dinh-duong">AI Chọn thực đơn</a>
+            {canShop && <Link href="/cart">Giỏ hàng &amp; Thanh toán</Link>}
+          </div>
+          <div className="footer-col">
+            <strong>Hỗ trợ &amp; Quản trị</strong>
+            <span>Thanh toán VietQR SePay 24/7</span>
+            <span>Trợ lý AI chăm sóc khách hàng</span>
+            {(isAdmin || isStaff) && (
+              <Link href="/admin" style={{ color: "#fde047", fontWeight: 700 }}>
+                {isAdmin ? "⚙️ Cổng Quản trị viên" : "👔 Cổng nhân viên"}
+              </Link>
+            )}
+          </div>
+        </div>
+        <div className="site-footer-bottom">
+          <span>© 2026 GreenMart Smart Food Store</span>
+          <span>Tươi sạch mỗi ngày · Minh bạch nguồn gốc</span>
         </div>
       </footer>
 
