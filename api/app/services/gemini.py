@@ -364,3 +364,200 @@ Chỉ trả về JSON đúng schema:
                 continue
 
     return _fallback_diet_filter(products, diet_goal, limit)
+
+
+def _fallback_support_reply(
+    question: str,
+    customer_name: str,
+    products: list[dict],
+    orders: list[dict],
+    coupons: list[dict],
+) -> dict:
+    q = question.lower().strip()
+    greeting = f"Chào {customer_name or 'bạn'}! "
+
+    if any(k in q for k in ("nhân viên", "admin", "người thật", "tư vấn viên", "khiếu nại", "hoàn tiền")):
+        return {
+            "reply": (
+                f"{greeting}Mình đã chuyển yêu cầu của bạn đến hộp thư của nhân viên/quản trị viên GreenMart. "
+                "Nhân viên sẽ kiểm tra và phản hồi trực tiếp cho bạn ngay tại khung chat này trong ít phút nhé!"
+            ),
+            "model": "smart-support-fallback",
+        }
+
+    # Check if customer asks about orders / delivery
+    if any(k in q for k in ("đơn", "giao hàng", "ship", "vận chuyển", "trạng thái", "tới đâu")):
+        if orders:
+            latest = orders[0]
+            status_map = {
+                "pending": "Chờ xác nhận",
+                "confirmed": "Đã xác nhận",
+                "preparing": "Đang chuẩn bị hàng",
+                "delivering": "Đang giao hàng",
+                "completed": "Đã hoàn thành",
+                "cancelled": "Đã hủy",
+            }
+            pay_map = {
+                "pending": "Chờ thanh toán QR",
+                "paid": "Đã thanh toán",
+                "failed": "Quá hạn / Chưa thanh toán",
+                "refunded": "Đã hoàn tiền",
+            }
+            st = status_map.get(latest.get("status", ""), latest.get("status", ""))
+            ps = pay_map.get(latest.get("payment_status", ""), latest.get("payment_status", ""))
+            total = int(round(latest.get("total", 0)))
+            return {
+                "reply": (
+                    f"{greeting}Đơn hàng gần nhất của bạn là **#{latest['id']}** "
+                    f"(Tổng {total:,}đ · Trạng thái: **{st}** · Thanh toán: **{ps}**). "
+                    "Bạn có thể xem chi tiết ở mục 📦 Đơn của tôi hoặc nhắn thêm mã đơn nếu cần kiểm tra đơn khác ạ."
+                ).replace(",", "."),
+                "model": "smart-support-fallback",
+            }
+        return {
+            "reply": (
+                f"{greeting}Hiện tài khoản của bạn chưa có đơn hàng nào. "
+                "Bạn có thể chọn sản phẩm tươi sạch trên trang chủ, thêm vào giỏ và thanh toán qua QR SePay rất nhanh ạ!"
+            ),
+            "model": "smart-support-fallback",
+        }
+
+    # Check if customer asks about payment / QR
+    if any(k in q for k in ("thanh toán", "qr", "sepay", "chuyển khoản", "vietqr", "hết hạn")):
+        return {
+            "reply": (
+                f"{greeting}GreenMart hỗ trợ thanh toán **VietQR SePay tự động**:\n"
+                "• Sau khi tạo đơn, bạn quét mã QR (hoặc sao chép đúng nội dung `SEVQR ...`) trong **15 phút**.\n"
+                "• Hệ thống tự động xác nhận sau vài giây khi ngân hàng báo có tiền.\n"
+                "• Nếu mã QR hết hạn, bạn có thể bấm nút **Đặt lại đơn & tạo QR mới** ngay trong trang Giỏ hàng ạ."
+            ),
+            "model": "smart-support-fallback",
+        }
+
+    # Check if customer asks about vouchers / coupons / loyalty points
+    if any(k in q for k in ("mã", "voucher", "giảm giá", "coupon", "khuyến mãi", "ưu đãi", "điểm")):
+        lines = []
+        for c in coupons[:3]:
+            val = f"{int(c['value'])}%" if c.get("discount_type") == "percent" else f"{int(c['value']):,}đ".replace(",", ".")
+            min_ord = f" (đơn từ {int(c['min_order']):,}đ)".replace(",", ".") if c.get("min_order", 0) > 0 else ""
+            lines.append(f"🎟️ **{c['code']}**: giảm {val}{min_ord}")
+        coupon_text = "\n".join(lines) if lines else "Hiện chưa có mã giảm giá công khai mới, nhưng bạn vẫn được tích điểm thành viên."
+        return {
+            "reply": (
+                f"{greeting}Thông tin ưu đãi tại GreenMart:\n{coupon_text}\n"
+                "• Ngoài ra mỗi đơn hoàn thành đều được tích **điểm thành viên** (1 điểm = 100đ trừ trực tiếp khi thanh toán)."
+            ),
+            "model": "smart-support-fallback",
+        }
+
+    # Match products mentioned in the question
+    matched_products = []
+    for p in products:
+        p_name = str(p.get("name", "")).lower()
+        p_cat = str(p.get("category", "")).lower()
+        words = [w for w in re.split(r"\s+", p_name) if len(w) >= 2]
+        if p_name in q or (words and sum(1 for w in words if w in q) >= min(2, len(words))) or (p_cat and p_cat in q):
+            matched_products.append(p)
+
+    if matched_products:
+        lines = []
+        for p in matched_products[:4]:
+            price = int(round(p.get("price", 0) * (100 - p.get("discount_percent", 0)) / 100))
+            stock_note = f"còn {p['stock']} {p['unit']}" if p.get("stock", 0) > 0 else "tạm hết hàng"
+            lines.append(f"• **{p['name']}**: {price:,}đ/{p['unit']} ({stock_note} · {p.get('origin', 'Việt Nam')})".replace(",", "."))
+        return {
+            "reply": (
+                f"{greeting}Mình tìm thấy các sản phẩm phù hợp tại GreenMart:\n"
+                + "\n".join(lines)
+                + "\nBạn có thể nhấn vào tên sản phẩm để xem mô tả chi tiết và thêm vào giỏ nhé!"
+            ),
+            "model": "smart-support-fallback",
+        }
+
+    return {
+        "reply": (
+            f"{greeting}Mình là **Trợ lý AI GreenMart** 🌿. Mình có thể hỗ trợ bạn ngay về:\n"
+            "• 📦 Kiểm tra trạng thái đơn hàng của bạn\n"
+            "• 🥬 Tra cứu giá, tồn kho & nguồn gốc sản phẩm\n"
+            "• 🎟️ Xem mã giảm giá & điểm thành viên\n"
+            "• 💳 Hướng dẫn thanh toán QR SePay\n"
+            "Nếu cần gặp nhân viên trực tiếp, bạn chỉ cần nhắn **\"gặp nhân viên\"** nhé!"
+        ),
+        "model": "smart-support-fallback",
+    }
+
+
+async def generate_support_reply(
+    question: str,
+    customer_name: str,
+    products: list[dict],
+    orders: list[dict],
+    coupons: list[dict],
+    history: list[dict] | None = None,
+) -> dict:
+    """Tạo câu trả lời tự động cho khách hàng bằng Gemini (fallback thông minh nếu chưa có API key)."""
+    if not settings.gemini_api_key:
+        return _fallback_support_reply(question, customer_name, products, orders, coupons)
+
+    product_lines = [
+        f"- {p['name']} ({p['category']}): {int(round(p['price'] * (100 - p.get('discount_percent', 0)) / 100))}đ/{p['unit']}, tồn {p['stock']}, nguồn {p.get('origin', '')}"
+        for p in products[:45]
+    ]
+    order_lines = [
+        f"- Đơn #{o['id']}: tổng {int(round(o['total']))}đ, trạng thái {o['status']}, thanh toán {o['payment_status']}"
+        for o in orders[:3]
+    ] or ["Chưa có đơn hàng"]
+    coupon_lines = [
+        f"- Mã {c['code']}: giảm {c['value']}{'%' if c['discount_type'] == 'percent' else 'đ'}, đơn tối thiểu {int(c.get('min_order', 0))}đ"
+        for c in coupons[:6]
+    ] or ["Không có mã giảm giá"]
+    history_lines = [
+        f"{m['sender_role']}: {m['body']}"
+        for m in (history or [])[-6:]
+    ]
+
+    prompt = f"""Bạn là Trợ lý AI chăm sóc khách hàng của cửa hàng thực phẩm sạch GreenMart.
+Hãy trả lời ngắn gọn, thân thiện, chính xác bằng tiếng Việt (dưới 120 từ), chỉ dựa vào dữ liệu thật dưới đây, không bịa thông tin.
+Nếu khách cần xử lý hoàn tiền, khiếu nại hoặc gặp nhân viên thật, hãy báo đã ghi nhận chuyển nhân viên hỗ trợ trực tiếp.
+
+Khách hàng: {customer_name}
+Đơn hàng gần đây của khách:
+{chr(10).join(order_lines)}
+
+Mã giảm giá đang mở:
+{chr(10).join(coupon_lines)}
+
+Một số sản phẩm tại cửa hàng:
+{chr(10).join(product_lines)}
+
+Lịch sử hội thoại gần đây:
+{chr(10).join(history_lines)}
+
+Tin nhắn mới của khách: "{question}"
+"""
+    async with httpx.AsyncClient(timeout=20) as client:
+        for model in dict.fromkeys(MODELS):
+            if not model:
+                continue
+            url = (
+                "https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model}:generateContent?key={settings.gemini_api_key}"
+            )
+            try:
+                response = await client.post(
+                    url,
+                    json={
+                        "contents": [{"parts": [{"text": prompt}]}],
+                        "generationConfig": {"temperature": 0.4},
+                    },
+                )
+                if response.status_code >= 400:
+                    continue
+                data = response.json()
+                text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+                if text:
+                    return {"reply": text[:1800], "model": model}
+            except Exception:  # noqa: BLE001
+                continue
+
+    return _fallback_support_reply(question, customer_name, products, orders, coupons)

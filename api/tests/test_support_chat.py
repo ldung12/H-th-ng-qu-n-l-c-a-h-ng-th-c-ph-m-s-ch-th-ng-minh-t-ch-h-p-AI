@@ -117,3 +117,22 @@ def test_customer_message_rate_limit(client):
         assert client.post("/support/me/messages", headers=customer, json={"body": f"tin {index}"}).status_code == 200
     blocked = client.post("/support/me/messages", headers=customer, json={"body": "spam"})
     assert blocked.status_code == 429
+
+
+def test_ai_support_auto_reply(client):
+    customer = auth(client.customer_token)
+    assert client.post("/support/me/ai-reply", headers=customer).status_code == 404
+
+    sent = client.post("/support/me/messages", headers=customer, json={"body": "Hướng dẫn thanh toán QR SePay giúp tôi"})
+    assert sent.status_code == 200
+
+    ai_reply = client.post("/support/me/ai-reply", headers=customer)
+    assert ai_reply.status_code == 200
+    data = ai_reply.json()
+    assert data["sender_role"] == "ai"
+    assert "SePay" in data["body"] or "QR" in data["body"]
+
+    # Calling ai-reply again before a new customer message should be idempotent.
+    second_ai = client.post("/support/me/ai-reply", headers=customer)
+    assert second_ai.status_code == 200
+    assert second_ai.json()["id"] == data["id"]

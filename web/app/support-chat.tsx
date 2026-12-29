@@ -59,7 +59,15 @@ export function mergeMessages(current: SupportMessage[], incoming: SupportMessag
 const ROLE_LABELS: Record<string, string> = {
   staff: "Nhân viên",
   admin: "Quản trị viên",
+  ai: "Trợ lý AI",
 };
+
+const AI_QUICK_PROMPTS = [
+  { label: "📦 Đơn hàng của tôi", text: "Kiểm tra giúp tôi trạng thái đơn hàng gần nhất" },
+  { label: "🎟️ Mã giảm giá", text: "Hiện có mã giảm giá nào đang áp dụng không?" },
+  { label: "💳 Thanh toán QR", text: "Hướng dẫn thanh toán QR SePay giúp tôi" },
+  { label: "👤 Gặp nhân viên", text: "Tôi muốn gặp nhân viên hỗ trợ trực tiếp" },
+];
 
 interface SupportChatProps {
   token: string | null;
@@ -81,6 +89,8 @@ function SupportChatWidget({ token, role, onRequireLogin }: SupportChatProps) {
   const [conversation, setConversation] = useState<SupportConversation | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [aiEnabled, setAiEnabled] = useState(true);
+  const [aiReplying, setAiReplying] = useState(false);
   const [error, setError] = useState("");
   const lastIdRef = useRef(0);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -137,9 +147,9 @@ function SupportChatWidget({ token, role, onRequireLogin }: SupportChatProps) {
 
   if (role === "admin" || role === "staff") return null;
 
-  async function send(event?: FormEvent<HTMLFormElement>) {
+  async function send(event?: FormEvent<HTMLFormElement>, presetBody?: string) {
     event?.preventDefault();
-    const body = draft.trim();
+    const body = (presetBody ?? draft).trim();
     if (!token || !body || sending) return;
     setSending(true);
     setError("");
@@ -150,9 +160,24 @@ function SupportChatWidget({ token, role, onRequireLogin }: SupportChatProps) {
         body: JSON.stringify({ body }),
       });
       if (!response.ok) throw new Error(await responseError(response));
-      setDraft("");
+      if (!presetBody) setDraft("");
       // Fetch the new message plus any system message (e.g. thread reopened).
       await refresh();
+
+      if (aiEnabled) {
+        setAiReplying(true);
+        try {
+          const aiRes = await smartFetch("/support/me/ai-reply", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (aiRes.ok) await refresh();
+        } catch {
+          // Bỏ qua nếu AI tạm bận; tin nhắn khách vẫn đã gửi tới nhân viên.
+        } finally {
+          setAiReplying(false);
+        }
+      }
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : "Không gửi được tin nhắn.");
     } finally {
@@ -177,10 +202,33 @@ function SupportChatWidget({ token, role, onRequireLogin }: SupportChatProps) {
               <small>
                 {conversation?.status === "closed"
                   ? "Cuộc trò chuyện đã đóng · nhắn tin để mở lại"
-                  : "Nhân viên thường phản hồi trong vài phút"}
+                  : aiEnabled
+                    ? "🤖 Trợ lý AI phản hồi ngay · Nhân viên hỗ trợ trực tiếp"
+                    : "Nhân viên thường phản hồi trong vài phút"}
               </small>
             </div>
-            <button type="button" className="support-chat-close" aria-label="Đóng khung chat" onClick={() => setOpen(false)}>×</button>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              {isCustomer && (
+                <button
+                  type="button"
+                  onClick={() => setAiEnabled((v) => !v)}
+                  title={aiEnabled ? "Đang bật AI tự động trả lời" : "Đang tắt AI tự động"}
+                  style={{
+                    border: "1px solid rgba(255,255,255,0.35)",
+                    background: aiEnabled ? "rgba(255,255,255,0.18)" : "transparent",
+                    color: "#fff",
+                    borderRadius: 999,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: "3px 9px",
+                    cursor: "pointer",
+                  }}
+                >
+                  {aiEnabled ? "🤖 AI: Bật" : "🤖 AI: Tắt"}
+                </button>
+              )}
+              <button type="button" className="support-chat-close" aria-label="Đóng khung chat" onClick={() => setOpen(false)}>×</button>
+            </div>
           </header>
 
           {!isCustomer ? (
@@ -198,8 +246,8 @@ function SupportChatWidget({ token, role, onRequireLogin }: SupportChatProps) {
               <div className="support-chat-messages" ref={listRef} aria-live="polite">
                 {messages.length === 0 && (
                   <div className="support-chat-empty">
-                    <span aria-hidden="true">👋</span>
-                    <p>Xin chào! Bạn cần hỗ trợ về đơn hàng, sản phẩm hay thanh toán? Hãy để lại tin nhắn, nhân viên sẽ trả lời bạn sớm nhất.</p>
+                    <span aria-hidden="true">🤖</span>
+                    <p>Xin chào! <strong>Trợ lý AI GreenMart</strong> sẵn sàng giải đáp ngay về đơn hàng, sản phẩm, mã giảm giá hoặc kết nối nhân viên hỗ trợ.</p>
                   </div>
                 )}
                 {messages.map((message) => message.sender_role === "system" ? (
@@ -208,15 +256,34 @@ function SupportChatWidget({ token, role, onRequireLogin }: SupportChatProps) {
                   <div key={message.id} className={`support-msg ${message.sender_role === "customer" ? "mine" : "theirs"}`}>
                     {message.sender_role !== "customer" && (
                       <span className="support-msg-sender">
+                        {message.sender_role === "ai" ? "🤖 " : ""}
                         {message.sender_name} · {ROLE_LABELS[message.sender_role] ?? "Hỗ trợ"}
                       </span>
                     )}
-                    <div className="support-msg-bubble">{message.body}</div>
+                    <div className="support-msg-bubble" style={{ whiteSpace: "pre-line" }}>{message.body}</div>
                     <time className="support-msg-time">{formatChatTime(message.created_at)}</time>
                   </div>
                 ))}
+                {aiReplying && (
+                  <div className="support-msg theirs">
+                    <span className="support-msg-sender">🤖 Trợ lý AI GreenMart</span>
+                    <div className="support-msg-bubble" style={{ opacity: 0.8, fontStyle: "italic" }}>Đang kiểm tra thông tin...</div>
+                  </div>
+                )}
               </div>
               {error && <p className="support-chat-error" role="alert">{error}</p>}
+              <div className="support-quick-replies" style={{ padding: "6px 10px" }}>
+                {AI_QUICK_PROMPTS.map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    disabled={sending || aiReplying}
+                    onClick={() => void send(undefined, item.text)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
               <form className="support-chat-form" onSubmit={(event) => void send(event)}>
                 <textarea
                   value={draft}

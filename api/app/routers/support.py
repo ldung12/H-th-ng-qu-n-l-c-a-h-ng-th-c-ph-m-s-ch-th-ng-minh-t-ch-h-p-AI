@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import require_permission
-from ..models import SupportConversation, SupportMessage, User
+from ..models import Coupon, Order, Product, SupportConversation, SupportMessage, User
 from ..schemas import (
     SupportConversationOut,
     SupportMessageIn,
@@ -21,6 +21,7 @@ from ..schemas import (
     SupportStatusIn,
     SupportThreadOut,
 )
+from ..services.gemini import generate_support_reply
 
 router = APIRouter(prefix="/support", tags=["support chat"])
 
@@ -192,6 +193,95 @@ def send_my_message(
     db.commit()
     db.refresh(message)
     return SupportMessageOut.model_validate(message)
+
+
+@router.post("/me/ai-reply", response_model=SupportMessageOut)
+async def ai_reply_my_thread(
+    db: Session = Depends(get_db),
+    user: User | dict = Depends(require_permission("support:chat")),
+):
+    """Tự động tạo phản hồi từ Trợ lý AI GreenMart cho tin nhắn mới nhất của khách."""
+    customer = _require_customer(user)
+    conversation = (
+        db.query(SupportConversation)
+        .filter(SupportConversation.customer_id == customer.id)
+        .one_or_none()
+    )
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Chưa có cuộc trò chuyện hỗ trợ")
+
+    recent_messages = _messages(db, conversation.id, None, 10)
+    last_customer_msg = next((m for m in reversed(recent_messages) if m.sender_role == "customer"), None)
+    if last_customer_msg is None:
+        raise HTTPException(status_code=400, detail="Chưa có tin nhắn khách hàng để AI phản hồi")
+
+    # Nếu đã có phản hồi AI/nhân viên sau tin nhắn khách mới nhất thì trả về luôn, tránh trùng lặp.
+    already_replied = next(
+        (m for m in reversed(recent_messages) if m.id > last_customer_msg.id and m.sender_role in ("ai", "staff", "admin")),
+        None,
+    )
+    if already_replied is not None:
+        return SupportMessageOut.model_validate(already_replied)
+
+    now = datetime.utcnow()
+    products = [
+        {
+            "id": p.id,
+            "name": p.name,
+            "category": p.category,
+            "price": p.price,
+            "discount_percent": p.discount_percent,
+            "unit": p.unit,
+            "stock": p.stock,
+            "origin": p.origin,
+        }
+        for p in db.query(Product).filter(Product.is_active.is_(True)).order_by(Product.id.desc()).limit(60).all()
+    ]
+    orders = [
+        {
+            "id": o.id,
+            "total": o.total,
+            "status": o.status,
+            "payment_status": o.payment_status,
+        }
+        for o in db.query(Order).filter(Order.user_id == customer.id).order_by(Order.id.desc()).limit(3).all()
+    ]
+    coupons = [
+        {
+            "code": c.code,
+            "discount_type": c.discount_type,
+            "value": c.value,
+            "min_order": c.min_order,
+        }
+        for c in db.query(Coupon)
+        .filter(
+            Coupon.is_active == 1,
+            or_(Coupon.starts_at.is_(None), Coupon.starts_at <= now),
+            or_(Coupon.ends_at.is_(None), Coupon.ends_at >= now),
+        )
+        .limit(8)
+        .all()
+    ]
+    history = [{"sender_role": m.sender_role, "body": m.body} for m in recent_messages[-6:]]
+    ai_result = await generate_support_reply(
+        question=last_customer_msg.body,
+        customer_name=customer.full_name or customer.username,
+        products=products,
+        orders=orders,
+        coupons=coupons,
+        history=history,
+    )
+    ai_message = _add_message(
+        db,
+        conversation,
+        None,
+        "ai",
+        "Trợ lý AI GreenMart",
+        ai_result["reply"],
+    )
+    db.commit()
+    db.refresh(ai_message)
+    return SupportMessageOut.model_validate(ai_message)
 
 
 @router.post("/me/read")
