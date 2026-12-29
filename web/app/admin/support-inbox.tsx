@@ -254,9 +254,13 @@ export default function SupportInbox({ token, onUnreadChanged }: SupportInboxPro
                 ) : (
                   <div key={message.id} className={`support-msg ${message.sender_role === "customer" ? "theirs" : "mine"}`}>
                     <span className="support-msg-sender">
-                      {message.sender_role === "customer" ? message.sender_name : `${message.sender_name} (${message.sender_role === "admin" ? "Admin" : "Nhân viên"})`}
+                      {message.sender_role === "customer"
+                        ? message.sender_name
+                        : message.sender_role === "ai"
+                          ? "🤖 Trợ lý AI GreenMart"
+                          : `${message.sender_name} (${message.sender_role === "admin" ? "Admin" : "Nhân viên"})`}
                     </span>
-                    <div className="support-msg-bubble">{message.body}</div>
+                    <div className="support-msg-bubble" style={{ whiteSpace: "pre-line" }}>{message.body}</div>
                     <time className="support-msg-time">{formatChatTime(message.created_at)}</time>
                   </div>
                 ))}

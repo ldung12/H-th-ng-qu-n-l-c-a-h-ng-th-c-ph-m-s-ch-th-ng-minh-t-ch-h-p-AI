@@ -166,6 +166,14 @@ export default function ProductDetailPage({
 
         {product && (
           <>
+            <nav aria-label="Đường dẫn" style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, color: "#5e6d61", marginBottom: 14 }}>
+              <Link href="/" style={{ color: "#187342", fontWeight: 600 }}>Trang chủ</Link>
+              <span>›</span>
+              <span>{product.category}</span>
+              <span>›</span>
+              <strong style={{ color: "#173322" }}>{product.name}</strong>
+            </nav>
+
             <section
               style={{
                 display: "grid",
@@ -173,7 +181,8 @@ export default function ProductDetailPage({
                 gap: 28,
                 background: "#fff",
                 border: "1px solid #dfe8dc",
-                borderRadius: 18,
+                borderRadius: 22,
+                boxShadow: "0 14px 36px rgba(21, 56, 33, 0.06)",
                 padding: 24,
                 marginBottom: 24,
               }}
@@ -181,8 +190,8 @@ export default function ProductDetailPage({
               <div
                 style={{
                   background: "#f4f8f1",
-                  borderRadius: 14,
-                  minHeight: 280,
+                  borderRadius: 18,
+                  minHeight: 320,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -190,6 +199,11 @@ export default function ProductDetailPage({
                   overflow: "hidden",
                 }}
               >
+                {effectiveDiscount > 0 && (
+                  <span className="stock-tag" style={{ position: "absolute", top: 14, left: 14, zIndex: 2 }}>
+                    -{effectiveDiscount}%
+                  </span>
+                )}
                 {imageSrc ? (
                   <Image
                     src={imageSrc}
@@ -204,10 +218,16 @@ export default function ProductDetailPage({
               </div>
 
               <div style={{ display: "grid", gap: 12, alignContent: "start" }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: "#187342" }}>
-                  {product.category} · Xuất xứ: {product.origin}
-                </span>
-                <h1 style={{ margin: 0, fontSize: 28, color: "#173322" }}>{product.name}</h1>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <span className="product-category" style={{ marginBottom: 0 }}>{product.category}</span>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: "#4b5b4e" }}>🌿 Xuất xứ: {product.origin}</span>
+                  {reviews.length > 0 && (
+                    <span style={{ fontSize: 12, fontWeight: 700, color: "#b45309", background: "#fef3c7", padding: "2px 8px", borderRadius: 999 }}>
+                      ★ {(reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)} ({reviews.length})
+                    </span>
+                  )}
+                </div>
+                <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, color: "#133120", letterSpacing: "-0.5px" }}>{product.name}</h1>
                 <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
                   <strong style={{ fontSize: 24, color: "#187342" }}>
                     {formatPrice(finalPrice)} / {product.unit}
@@ -225,15 +245,24 @@ export default function ProductDetailPage({
                   {product.stock > 0 ? `Còn ${product.stock} ${product.unit} trong kho` : "Tạm hết hàng"}
                 </div>
                 <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 6 }}>
-                  <input
-                    type="number"
-                    min={1}
-                    max={Math.max(1, product.stock)}
-                    value={quantity}
-                    onChange={(e) => setQuantity(Math.max(1, Math.min(product.stock || 1, Number(e.target.value) || 1)))}
-                    style={{ width: 76, padding: "8px 10px", borderRadius: 8, border: "1px solid #cfdcd0" }}
-                    aria-label="Số lượng"
-                  />
+                  <div className="card-qty-control" style={{ height: 42 }}>
+                    <button
+                      type="button"
+                      aria-label="Giảm số lượng"
+                      onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    >
+                      −
+                    </button>
+                    <span style={{ minWidth: 28, textAlign: "center", fontWeight: 700 }}>{quantity}</span>
+                    <button
+                      type="button"
+                      aria-label="Tăng số lượng"
+                      disabled={quantity >= Math.max(1, product.stock)}
+                      onClick={() => setQuantity((q) => Math.min(Math.max(1, product.stock), q + 1))}
+                    >
+                      +
+                    </button>
+                  </div>
                   <button
                     type="button"
                     className="primary-button"
