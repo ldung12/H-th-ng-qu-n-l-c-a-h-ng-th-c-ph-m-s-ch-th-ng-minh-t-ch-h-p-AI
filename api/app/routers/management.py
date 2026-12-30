@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..database import get_db
-from ..deps import ROLE_PERMISSIONS, get_current_user, require_permission
+from ..deps import ROLE_PERMISSIONS, get_current_user, require_admin, require_permission
 from ..models import AdminAuditLog, BankTransferPayment, InventoryLot, Order, OrderItem, Product, User
 from ..schemas import DashboardOverviewOut
 
@@ -390,3 +390,79 @@ def current_role_permissions(
         "permissions": ROLE_PERMISSIONS.get(role, []),
         "primary_admin_username": settings.admin_username,
     }
+
+
+@router.get("/admin/backup")
+def export_system_backup(
+    db: Session = Depends(get_db),
+    admin: User | dict = Depends(require_admin),
+):
+    """Xuất bản sao lưu JSON toàn bộ dữ liệu chính (trừ mật khẩu) cho Admin."""
+    import json
+    from fastapi.responses import Response
+    from ..models import Coupon, InventoryLot
+
+    products = db.query(Product).all()
+    lots = db.query(InventoryLot).all()
+    coupons = db.query(Coupon).all()
+    orders = db.query(Order).order_by(Order.id.desc()).limit(500).all()
+
+    payload = {
+        "exported_at": datetime.utcnow().isoformat(),
+        "exported_by": admin if isinstance(admin, str) else (admin["username"] if isinstance(admin, dict) else admin.username),
+        "products": [
+            {
+                "id": p.id,
+                "name": p.name,
+                "category": p.category,
+                "unit": p.unit,
+                "price": p.price,
+                "cost_price": p.cost_price,
+                "discount_percent": p.discount_percent,
+                "stock": p.stock,
+                "origin": p.origin,
+                "is_active": p.is_active,
+            }
+            for p in products
+        ],
+        "inventory_lots": [
+            {
+                "id": l.id,
+                "product_id": l.product_id,
+                "lot_code": l.lot_code,
+                "quantity_received": l.quantity_received,
+                "quantity_remaining": l.quantity_remaining,
+                "expiry_date": str(l.expiry_date) if l.expiry_date else None,
+            }
+            for l in lots
+        ],
+        "coupons": [
+            {
+                "id": c.id,
+                "code": c.code,
+                "discount_type": c.discount_type,
+                "value": c.value,
+                "min_order": c.min_order,
+                "used_count": c.used_count,
+                "is_active": c.is_active,
+            }
+            for c in coupons
+        ],
+        "orders": [
+            {
+                "id": o.id,
+                "customer_name": o.customer_name,
+                "total": o.total,
+                "status": o.status,
+                "payment_status": o.payment_status,
+                "created_at": o.created_at.isoformat() if o.created_at else None,
+            }
+            for o in orders
+        ],
+    }
+    filename = f"greenmart_backup_{datetime.now(BUSINESS_TIMEZONE).strftime('%Y%m%d')}.json"
+    return Response(
+        content=json.dumps(payload, ensure_ascii=False, indent=2),
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

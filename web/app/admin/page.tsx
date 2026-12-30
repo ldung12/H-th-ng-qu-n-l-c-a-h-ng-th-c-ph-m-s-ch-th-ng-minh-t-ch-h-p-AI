@@ -952,6 +952,53 @@ export default function AdminPage() {
     }
   };
 
+  const applyNearExpiryFlashSale = () => {
+    if (!token || userRole !== "admin") return;
+    setConfirmDialog({
+      title: "⚡ Xả hàng cận date (FEFO Flash-Sale)",
+      message: "Tự động bật giảm giá 25% cho các sản phẩm đang có lô hàng sắp hết hạn trong 7 ngày tới?",
+      confirmLabel: "Áp dụng giảm 25%",
+      onConfirm: async () => {
+        try {
+          const response = await smartFetch("/inventory/lots/near-expiry-discount?days=7&discount_percent=25", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (!response.ok) throw new Error(await responseError(response));
+          const result = await response.json() as { updated_count: number };
+          notify(
+            "success",
+            result.updated_count > 0
+              ? `Đã bật giảm giá 25% cho ${result.updated_count} sản phẩm cận date.`
+              : "Không có sản phẩm cận date nào cần cập nhật thêm giảm giá.",
+          );
+          await Promise.all([fetchOperations(), loadAllData()]);
+        } catch (error: unknown) {
+          notify("error", error instanceof Error ? error.message : "Không áp dụng được giảm giá cận date.");
+        }
+      },
+    });
+  };
+
+  const downloadBackup = async () => {
+    if (!token || userRole !== "admin") return;
+    try {
+      const response = await smartFetch("/admin/backup", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) throw new Error(await responseError(response));
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `greenmart-backup-${localDateInputValue()}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      notify("success", "Đã tải file sao lưu hệ thống.");
+    } catch (error: unknown) {
+      notify("error", error instanceof Error ? error.message : "Không thể sao lưu dữ liệu.");
+    }
+  };
+
   const receiveInventoryLot = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!token || !inventoryLotForm.product_id) return;
@@ -2897,7 +2944,14 @@ export default function AdminPage() {
                 </button>
               </form>
 
-              <h4 style={{ marginBottom: 8 }}>Sắp hết hạn (30 ngày): {expiringLots.length} lô</h4>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
+                <h4 style={{ margin: 0 }}>Sắp hết hạn (30 ngày): {expiringLots.length} lô</h4>
+                {userRole === "admin" && expiringLots.length > 0 && (
+                  <button type="button" className="btn-sm btn-primary" onClick={applyNearExpiryFlashSale}>
+                    ⚡ Xả hàng cận date (-25%)
+                  </button>
+                )}
+              </div>
               {expiringLots.length ? (
                 <div className="admin-table-wrap">
                   <table className="admin-table">
@@ -2989,6 +3043,9 @@ export default function AdminPage() {
                 <button className="btn-sm btn-secondary" type="button" onClick={() => void exportReport("sales")}>Xuất doanh thu CSV</button>
                 <button className="btn-sm btn-secondary" type="button" onClick={() => void exportReport("inventory")}>Xuất tồn kho CSV</button>
                 <button className="btn-sm btn-secondary" type="button" onClick={() => void exportReport("orders")}>Xuất đơn hàng CSV</button>
+                {userRole === "admin" && (
+                  <button className="btn-sm btn-secondary" type="button" onClick={() => void downloadBackup()}>💾 Sao lưu dữ liệu (JSON)</button>
+                )}
               </div>
               {salesReport && (
                 <>

@@ -271,3 +271,49 @@ def list_inventory_adjustments(
         }
         for adjustment, product, lot_code in rows
     ]
+
+
+@router.post("/lots/near-expiry-discount")
+def apply_near_expiry_discount(
+    days: int = Query(default=7, ge=1, le=30),
+    discount_percent: int = Query(default=25, ge=5, le=80),
+    db: Session = Depends(get_db),
+    admin: User | dict = Depends(require_admin),
+):
+    """Tự động bật giảm giá xả hàng cho các sản phẩm có lô còn hạn <= days ngày."""
+    today = business_today()
+    cutoff = today + timedelta(days=days)
+    rows = (
+        db.query(InventoryLot, Product)
+        .join(Product, Product.id == InventoryLot.product_id)
+        .filter(
+            Product.is_active.is_(True),
+            InventoryLot.quantity_remaining > 0,
+            InventoryLot.expiry_date.is_not(None),
+            InventoryLot.expiry_date >= today,
+            InventoryLot.expiry_date <= cutoff,
+        )
+        .all()
+    )
+    updated_products = []
+    seen_ids: set[int] = set()
+    for _, product in rows:
+        if product.id in seen_ids:
+            continue
+        seen_ids.add(product.id)
+        if product.discount_percent < discount_percent:
+            product.discount_percent = discount_percent
+            updated_products.append({"id": product.id, "name": product.name, "discount_percent": discount_percent})
+
+    actor = admin if isinstance(admin, str) else (admin["username"] if isinstance(admin, dict) else admin.username)
+    db.add(
+        AdminAuditLog(
+            actor=actor,
+            action="fefo_flash_sale",
+            target_type="product",
+            target_id=",".join(str(p["id"]) for p in updated_products[:20]),
+            detail=f"Giảm {discount_percent}% cho {len(updated_products)} sản phẩm cận date (<= {days} ngày)",
+        )
+    )
+    db.commit()
+    return {"updated_count": len(updated_products), "discount_percent": discount_percent, "products": updated_products}

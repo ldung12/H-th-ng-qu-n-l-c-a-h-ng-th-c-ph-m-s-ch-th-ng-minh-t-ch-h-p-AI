@@ -1625,3 +1625,34 @@ def test_ai_meal_plan_generates_days_and_shopping_list(client, monkeypatch):
     assert data["days"][0]["dinner"]
     assert len(data["shopping_list"]) >= 1
     assert data["shopping_list"][0]["product"]["id"] == client.product_id
+
+
+def test_fefo_near_expiry_discount_and_backup(client):
+    from datetime import date, timedelta
+
+    admin = auth(client.admin_token)
+    soon = (date.today() + timedelta(days=3)).isoformat()
+    lot_res = client.post(
+        "/inventory/lots",
+        headers=admin,
+        json={
+            "product_id": client.product_id,
+            "quantity": 5,
+            "lot_code": "LOT-SOON",
+            "expiry_date": soon,
+        },
+    )
+    assert lot_res.status_code == 200
+
+    flash_res = client.post(
+        "/inventory/lots/near-expiry-discount?days=7&discount_percent=25",
+        headers=admin,
+    )
+    assert flash_res.status_code == 200
+    assert flash_res.json()["updated_count"] >= 1
+    assert client.get(f"/products/{client.product_id}").json()["discount_percent"] == 25
+
+    backup_res = client.get("/admin/backup", headers=admin)
+    assert backup_res.status_code == 200
+    assert "products" in backup_res.json()
+    assert "inventory_lots" in backup_res.json()
