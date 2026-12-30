@@ -775,4 +775,17 @@ def update_order_status(
             )
         )
     db.commit()
+    if order.user_id is not None:
+        customer = db.get(User, order.user_id)
+        if customer and customer.email:
+            from ..services.email import send_order_status_email_async
+
+            send_order_status_email_async(
+                to_email=customer.email,
+                customer_name=order.customer_name or customer.full_name or customer.username,
+                order_id=order.id,
+                status_label=status_labels[status],
+                total=order.total,
+                note=f"Lý do: {body.reason.strip()}" if status == "cancelled" and body.reason.strip() else "",
+            )
     return to_out(order)

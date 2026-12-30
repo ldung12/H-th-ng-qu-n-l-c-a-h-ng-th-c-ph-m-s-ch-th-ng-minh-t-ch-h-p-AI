@@ -1656,3 +1656,40 @@ def test_fefo_near_expiry_discount_and_backup(client):
     assert backup_res.status_code == 200
     assert "products" in backup_res.json()
     assert "inventory_lots" in backup_res.json()
+
+
+def test_order_status_email_triggered_on_status_change(client, monkeypatch):
+    from app.services import email as email_service
+
+    sent_calls = []
+
+    def fake_send(to_email, customer_name, order_id, status_label, total, note=""):
+        sent_calls.append({
+            "to_email": to_email,
+            "order_id": order_id,
+            "status_label": status_label,
+            "total": total,
+        })
+
+    monkeypatch.setattr(email_service, "send_order_status_email_async", fake_send)
+
+    _configure_vietqr(monkeypatch)
+    created = client.post(
+        "/orders",
+        headers=auth(client.customer_token),
+        json={
+            **ORDER_CONTACT,
+            "payment_method": "sepay",
+            "items": [{"product_id": client.product_id, "quantity": 1}],
+        },
+    ).json()
+
+    cancel = client.patch(
+        f"/orders/{created['id']}/status",
+        headers=auth(client.admin_token),
+        json={"status": "cancelled", "reason": "Khách đổi ý"},
+    )
+    assert cancel.status_code == 200
+    assert len(sent_calls) == 1
+    assert sent_calls[0]["order_id"] == created["id"]
+    assert "hủy" in sent_calls[0]["status_label"]

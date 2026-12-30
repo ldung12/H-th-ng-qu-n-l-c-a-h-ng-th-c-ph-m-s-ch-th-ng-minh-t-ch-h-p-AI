@@ -216,6 +216,19 @@ async def sepay_webhook(request: Request, db: Session = Depends(get_db)):
             )
         )
     db.commit()
+    if order.user_id is not None and payment.status == "paid":
+        customer = db.get(User, order.user_id)
+        if customer and customer.email:
+            from ..services.email import send_order_status_email_async
+
+            send_order_status_email_async(
+                to_email=customer.email,
+                customer_name=order.customer_name or customer.full_name or customer.username,
+                order_id=order.id,
+                status_label="đã xác nhận thanh toán QR SePay",
+                total=order.total,
+                note="Cửa hàng đang tiến hành chuẩn bị và giao đơn hàng cho bạn.",
+            )
     return {"success": True}
 
 
