@@ -385,6 +385,38 @@ export default function Home() {
     preview: string;
     items: Product[];
   } | null>(null);
+  const [allergies, setAllergies] = useState<string[]>(() => {
+    try {
+      const raw = typeof window !== "undefined" ? localStorage.getItem("gm_diet_allergies") : null;
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [allergyInput, setAllergyInput] = useState("");
+
+  function updateAllergies(next: string[]) {
+    setAllergies(next);
+    try {
+      localStorage.setItem("gm_diet_allergies", JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }
+
+  function hasAllergyWarning(product: Product): string | null {
+    if (!allergies.length) return null;
+    const text = `${product.name} ${product.category} ${product.description}`.toLowerCase();
+    for (const item of allergies) {
+      const k = item.trim().toLowerCase();
+      if (!k) continue;
+      if (k === "hải sản" && /(tôm|cá|mực|cua|hải sản)/.test(text)) return item;
+      if (k === "sữa bò" && /(sữa|phô mai|bơ sữa|yogurt|sữa chua)/.test(text)) return item;
+      if (k === "thịt đỏ" && /(bò|heo|lợn|sườn|ba chỉ)/.test(text)) return item;
+      if (text.includes(k)) return item;
+    }
+    return null;
+  }
 
   function handleImageSearchFile(file: File | undefined) {
     if (!file) return;
@@ -424,6 +456,7 @@ export default function Home() {
     setPlanError("");
     try {
       const budgetNum = Number(planBudget);
+      const allergyNote = allergies.length ? ` (Tuyệt đối tránh: ${allergies.join(", ")})` : "";
       const res = await smartFetch("/recipes/meal-plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -431,7 +464,7 @@ export default function Home() {
           days: planDays,
           servings: planServings,
           budget_vnd: budgetNum >= 50000 ? budgetNum : null,
-          diet_goal: planGoal.trim(),
+          diet_goal: `${planGoal.trim()}${allergyNote}`.trim(),
         }),
       });
       if (!res.ok) throw new Error(await responseError(res));
@@ -512,10 +545,11 @@ export default function Home() {
     setDietLoading(true);
     setDietError("");
     try {
+      const allergyNote = allergies.length ? ` (Tuyệt đối tránh: ${allergies.join(", ")})` : "";
       const response = await smartFetch("/products/diet-filter", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ diet_goal: goal, limit: 8 }),
+        body: JSON.stringify({ diet_goal: `${goal}${allergyNote}`, limit: 8 }),
       });
       if (!response.ok) throw new Error(await responseError(response));
       setDietResult(await response.json());
@@ -1048,6 +1082,23 @@ export default function Home() {
     }
     setShowMyOrdersModal(false);
     window.setTimeout(() => router.push("/cart"), 0);
+  }
+
+  function printCustomerOrderReceipt(ord: Order) {
+    const win = window.open("", "_blank", "width=480,height=660");
+    if (!win) return;
+    const esc = (v: string) =>
+      v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const rowsHtml = (ord.items ?? [])
+      .map(
+        (it) =>
+          `<tr><td>${esc(it.product_name)}</td><td style="text-align:center">${it.quantity}</td><td style="text-align:right">${formatPrice(it.unit_price * it.quantity)}</td></tr>`,
+      )
+      .join("");
+    win.document.write(
+      `<!doctype html><html><head><meta charset="utf-8"><title>Hóa đơn #${ord.id}</title><style>body{font-family:Arial,sans-serif;padding:22px;color:#173322;font-size:13px}h2{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:14px 0}th,td{border-bottom:1px solid #ddd;padding:7px 4px;text-align:left}.tot{font-size:16px;font-weight:700;text-align:right;margin-top:8px}@media print{button{display:none}}</style></head><body><h2>🌱 GreenMart · Hóa đơn điện tử #${ord.id}</h2><div>Ngày đặt: ${esc(formatDate(ord.created_at))}</div><hr/><div><strong>Địa chỉ giao:</strong> ${esc(ord.delivery_address || "Tại cửa hàng")}</div><div><strong>Trạng thái:</strong> ${esc(ORDER_STATUS_LABELS[ord.status || "pending"] || ord.status || "")}</div><div><strong>Thanh toán:</strong> ${ord.payment_status === "paid" ? "Đã thanh toán QR SePay" : "Chưa thanh toán"}</div><table><thead><tr><th>Sản phẩm</th><th style="text-align:center">SL</th><th style="text-align:right">Thành tiền</th></tr></thead><tbody>${rowsHtml}</tbody></table><div class="tot">Tổng thanh toán: ${formatPrice(ord.total)}</div><p style="margin-top:18px;font-size:11px;color:#666">Cảm ơn quý khách đã tin tưởng GreenMart!</p><button onclick="window.print()" style="padding:8px 14px;cursor:pointer">🖨️ In / Lưu PDF</button></body></html>`,
+    );
+    win.document.close();
   }
 
   async function cancelPendingOnlineOrder(orderId: number, paymentMethod?: string) {
@@ -1818,6 +1869,76 @@ export default function Home() {
         </section>
       )}
 
+      {(() => {
+        const activePool = products.filter((p) => p.is_active && p.stock > 0);
+        const veggies = activePool.filter((p) => p.category.toLowerCase().includes("rau")).slice(0, 3);
+        const fruits = activePool.filter((p) => p.category.toLowerCase().includes("trái")).slice(0, 3);
+        const proteins = activePool.filter((p) => /(thịt|hải|trứng|sữa|hạt|ngũ)/i.test(p.category)).slice(0, 3);
+        const combos = [
+          { title: "🥬 Combo Rau Sạch 3 Ngày", subtitle: "Rau lá & củ quả tươi mỗi sáng", items: veggies },
+          { title: "🍎 Combo Trái Cây Tươi Mát", subtitle: "Giàu vitamin cho cả gia đình", items: fruits },
+          { title: "🥗 Combo Bữa Cơm Đủ Đạm", subtitle: "Cân bằng đạm & năng lượng lành mạnh", items: proteins },
+        ].filter((c) => c.items.length >= 2);
+        if (!canShop || combos.length === 0) return null;
+        return (
+          <section
+            aria-label="Combo đi chợ nhanh"
+            style={{
+              maxWidth: 1320,
+              width: "calc(100% - 32px)",
+              margin: "18px auto 0",
+              padding: "16px 20px",
+              borderRadius: 20,
+              background: "rgba(255, 255, 255, 0.92)",
+              border: "1px solid #d5e3ce",
+              boxShadow: "0 10px 28px rgba(32, 63, 39, 0.05)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+              <strong style={{ fontSize: 15, color: "#133120" }}>🎁 Combo đi chợ nhanh (1 chạm thêm cả gói)</strong>
+              <small style={{ color: "#5e6d61", fontSize: 12 }}>Tiết kiệm thời gian chọn món cho gia đình</small>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12 }}>
+              {combos.map((combo) => {
+                const comboTotal = combo.items.reduce((sum, item) => sum + getProductPrice(item), 0);
+                return (
+                  <article key={combo.title} style={{ background: "#f7fbf5", border: "1px solid #dce8d9", borderRadius: 14, padding: 14, display: "grid", gap: 8 }}>
+                    <div>
+                      <strong style={{ fontSize: 14, color: "#136137" }}>{combo.title}</strong>
+                      <small style={{ display: "block", fontSize: 11.5, color: "#5e6d61" }}>{combo.subtitle}</small>
+                    </div>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      {combo.items.map((it) => (
+                        <span key={it.id} style={{ fontSize: 11.5, background: "#fff", border: "1px solid #e1e8dd", padding: "3px 8px", borderRadius: 999 }}>
+                          {it.emoji} {it.name}
+                        </span>
+                      ))}
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
+                      <strong style={{ color: "#187342", fontSize: 14 }}>{formatPrice(comboTotal)}</strong>
+                      <button
+                        type="button"
+                        className="btn-sm btn-primary"
+                        onClick={() => {
+                          const next = { ...cart };
+                          for (const it of combo.items) {
+                            next[it.id] = Math.min(it.stock, (next[it.id] ?? 0) + 1);
+                          }
+                          setCart(next);
+                          showStoreToast(`✓ Đã thêm ${combo.items.length} món từ ${combo.title}`);
+                        }}
+                      >
+                        🛒 Thêm cả Combo
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
+
       <section className="shop-section" id="san-pham">
         <div className="shop-heading">
           <div>
@@ -2367,6 +2488,14 @@ export default function Home() {
                     ) : null}
                   </p>
                   <p className="product-description">{product.description}</p>
+                  {(() => {
+                    const allergyHit = hasAllergyWarning(product);
+                    return allergyHit ? (
+                      <div style={{ fontSize: 11, fontWeight: 700, color: "#b45309", background: "#fef3c7", border: "1px solid #fde68a", borderRadius: 8, padding: "4px 8px", marginBottom: 8 }}>
+                        ⚠️ Lưu ý kiêng/dị ứng: {allergyHit}
+                      </div>
+                    ) : null;
+                  })()}
                   <div className="product-buy-row">
                     <p className="product-price">
                       {getProductPrice(product) < product.price && (
@@ -3211,6 +3340,9 @@ export default function Home() {
                       <button type="button" className="btn-sm btn-secondary" onClick={() => repeatOrder(ord)}>
                         🛒 Mua lại
                       </button>
+                      <button type="button" className="btn-sm btn-secondary" onClick={() => printCustomerOrderReceipt(ord)}>
+                        🖨️ In hóa đơn
+                      </button>
                       {ord.status === "pending" && ord.payment_method === "sepay" && ord.payment_status === "pending" && (
                         <>
                           {ord.qr_code_url && (
@@ -3335,6 +3467,55 @@ export default function Home() {
                 {savingPw ? "Đang cập nhật..." : "Đổi mật khẩu"}
               </button>
             </form>
+
+            <div style={{ display: "grid", gap: 10, paddingTop: 16, marginTop: 16, borderTop: "1px solid #edf0e8" }}>
+              <strong style={{ fontSize: 13 }}>⚠️ Thành phần kiêng kỵ / Dị ứng cá nhân</strong>
+              <small style={{ fontSize: 11.5, color: "#5e6d61" }}>
+                Hệ thống sẽ cảnh báo trên thẻ sản phẩm và tự động báo AI tránh các món này khi gợi ý thực đơn.
+              </small>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {["Hải sản", "Đậu phộng", "Sữa bò", "Trứng", "Đường", "Thịt đỏ"].map((preset) => {
+                  const active = allergies.includes(preset);
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      className={`btn-sm ${active ? "btn-primary" : "btn-secondary"}`}
+                      style={{ fontSize: 11, padding: "4px 9px" }}
+                      onClick={() => updateAllergies(active ? allergies.filter((a) => a !== preset) : [...allergies, preset])}
+                    >
+                      {active ? `✓ ${preset}` : `+ ${preset}`}
+                    </button>
+                  );
+                })}
+              </div>
+              <div style={{ display: "flex", gap: 6 }}>
+                <input
+                  value={allergyInput}
+                  maxLength={40}
+                  onChange={(e) => setAllergyInput(e.target.value)}
+                  placeholder="Thêm thành phần khác (VD: mật ong, tiêu...)"
+                  style={{ flex: 1, padding: "6px 10px", borderRadius: 8, border: "1px solid #cfdcd0", fontSize: 12 }}
+                />
+                <button
+                  type="button"
+                  className="btn-sm btn-secondary"
+                  disabled={!allergyInput.trim()}
+                  onClick={() => {
+                    const val = allergyInput.trim();
+                    if (val && !allergies.includes(val)) updateAllergies([...allergies, val]);
+                    setAllergyInput("");
+                  }}
+                >
+                  Thêm
+                </button>
+              </div>
+              {allergies.length > 0 && (
+                <div style={{ fontSize: 11.5, color: "#b45309" }}>
+                  Đang kiêng: <strong>{allergies.join(", ")}</strong>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

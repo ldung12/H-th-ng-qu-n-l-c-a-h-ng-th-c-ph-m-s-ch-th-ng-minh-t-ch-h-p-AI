@@ -668,6 +668,9 @@ export default function CartPage() {
                     🔄 Đặt lại đơn &amp; tạo QR mới
                   </button>
                 )}
+                <button type="button" className="btn-sm btn-secondary" onClick={() => window.print()}>
+                  🖨️ In hóa đơn
+                </button>
                 <Link className="btn-sm btn-secondary" href="/">Tiếp tục mua sắm</Link>
               </div>
             </section>
