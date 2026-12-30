@@ -364,6 +364,58 @@ export default function Home() {
     model: string;
     items: { product: Product; reason: string }[];
   } | null>(null);
+  const [aiBoxMode, setAiBoxMode] = useState<"diet" | "meal-plan">("diet");
+  const [planDays, setPlanDays] = useState(3);
+  const [planServings, setPlanServings] = useState(2);
+  const [planBudget, setPlanBudget] = useState("");
+  const [planGoal, setPlanGoal] = useState("Eat Clean cân bằng");
+  const [planLoading, setPlanLoading] = useState(false);
+  const [planError, setPlanError] = useState("");
+  const [mealPlanResult, setMealPlanResult] = useState<{
+    summary: string;
+    estimated_cost: number;
+    days: { day: number; breakfast: string; lunch: string; dinner: string; calories_total?: number }[];
+    shopping_list: { product: Product; quantity: number }[];
+    model: string;
+  } | null>(null);
+
+  async function runMealPlan() {
+    setPlanLoading(true);
+    setPlanError("");
+    try {
+      const budgetNum = Number(planBudget);
+      const res = await smartFetch("/recipes/meal-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          days: planDays,
+          servings: planServings,
+          budget_vnd: budgetNum >= 50000 ? budgetNum : null,
+          diet_goal: planGoal.trim(),
+        }),
+      });
+      if (!res.ok) throw new Error(await responseError(res));
+      setMealPlanResult(await res.json());
+    } catch (err: unknown) {
+      setPlanError(err instanceof Error ? err.message : "Không thể lập thực đơn lúc này.");
+    } finally {
+      setPlanLoading(false);
+    }
+  }
+
+  function addMealPlanToCart() {
+    if (!canShop || !mealPlanResult?.shopping_list.length) return;
+    const next = { ...cart };
+    let added = 0;
+    for (const item of mealPlanResult.shopping_list) {
+      if (item.product.stock > 0) {
+        next[item.product.id] = Math.min(item.product.stock, (next[item.product.id] ?? 0) + item.quantity);
+        added += 1;
+      }
+    }
+    setCart(next);
+    if (added > 0) showStoreToast(`✓ Đã thêm ${added} nguyên liệu của thực đơn vào giỏ!`);
+  }
 
   // Auth Form Fields
   const [authIdentity, setAuthIdentity] = useState("");
@@ -1868,17 +1920,27 @@ export default function Home() {
 
         <section
           id="ai-dinh-duong"
-          aria-label="AI Sàng lọc theo chế độ dinh dưỡng"
+          aria-label="Trợ lý AI Dinh dưỡng & Thực đơn"
           className="diet-ai-box"
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
-            <div>
-              <strong style={{ fontSize: 14, color: "#173322" }}>🥗 AI Sàng lọc thực phẩm theo chế độ dinh dưỡng</strong>
-              <small style={{ display: "block", color: "#5e6d61", fontSize: 12 }}>
-                Chọn chế độ ăn hoặc nhập mục tiêu của bạn để AI chọn sẵn thực phẩm phù hợp trong cửa hàng.
-              </small>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className={`btn-sm ${aiBoxMode === "diet" ? "btn-primary" : "btn-secondary"}`}
+                onClick={() => setAiBoxMode("diet")}
+              >
+                🥗 AI Sàng lọc dinh dưỡng
+              </button>
+              <button
+                type="button"
+                className={`btn-sm ${aiBoxMode === "meal-plan" ? "btn-primary" : "btn-secondary"}`}
+                onClick={() => setAiBoxMode("meal-plan")}
+              >
+                📅 AI Lập thực đơn tuần
+              </button>
             </div>
-            {dietResult && (
+            {aiBoxMode === "diet" && dietResult && (
               <button
                 type="button"
                 className="btn-sm btn-secondary"
@@ -1887,6 +1949,24 @@ export default function Home() {
                 × Đóng gợi ý AI
               </button>
             )}
+            {aiBoxMode === "meal-plan" && mealPlanResult && (
+              <button
+                type="button"
+                className="btn-sm btn-secondary"
+                onClick={() => { setMealPlanResult(null); setPlanError(""); }}
+              >
+                × Đóng thực đơn
+              </button>
+            )}
+          </div>
+
+          {aiBoxMode === "diet" ? (
+          <>
+          <div style={{ marginBottom: 10 }}>
+            <strong style={{ fontSize: 14, color: "#173322" }}>🥗 AI Sàng lọc thực phẩm theo chế độ dinh dưỡng</strong>
+            <small style={{ display: "block", color: "#5e6d61", fontSize: 12 }}>
+              Chọn chế độ ăn hoặc nhập mục tiêu của bạn để AI chọn sẵn thực phẩm phù hợp trong cửa hàng.
+            </small>
           </div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
             {[
@@ -1957,6 +2037,76 @@ export default function Home() {
                       )}
                     </article>
                   ))}
+                </div>
+              )}
+            </div>
+          )}
+          </>
+          ) : (
+            <div>
+              <div style={{ marginBottom: 10 }}>
+                <strong style={{ fontSize: 14, color: "#173322" }}>📅 AI Lập thực đơn nhiều ngày &amp; Đi chợ tự động</strong>
+                <small style={{ display: "block", color: "#5e6d61", fontSize: 12 }}>
+                  Chọn số ngày, số người và ngân sách — AI sẽ lên lịch bữa ăn Sáng/Trưa/Tối và gom sẵn nguyên liệu vào giỏ hàng.
+                </small>
+              </div>
+              <form
+                onSubmit={(e) => { e.preventDefault(); void runMealPlan(); }}
+                style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, alignItems: "end" }}
+              >
+                <label style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 600 }}>
+                  Số ngày
+                  <select value={planDays} onChange={(e) => setPlanDays(Number(e.target.value))} style={{ padding: "7px 10px", borderRadius: 8, border: "1px solid #cfdcd0", background: "#fff" }}>
+                    <option value={3}>3 ngày</option>
+                    <option value={5}>5 ngày</option>
+                    <option value={7}>7 ngày (cả tuần)</option>
+                  </select>
+                </label>
+                <label style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 600 }}>
+                  Số người ăn
+                  <input type="number" min={1} max={15} value={planServings} onChange={(e) => setPlanServings(Math.max(1, Number(e.target.value) || 1))} style={{ padding: "7px 10px", borderRadius: 8, border: "1px solid #cfdcd0", background: "#fff" }} />
+                </label>
+                <label style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 600 }}>
+                  Ngân sách tối đa (đ)
+                  <input type="number" min={50000} step={50000} placeholder="VD: 500000" value={planBudget} onChange={(e) => setPlanBudget(e.target.value)} style={{ padding: "7px 10px", borderRadius: 8, border: "1px solid #cfdcd0", background: "#fff" }} />
+                </label>
+                <label style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 600 }}>
+                  Chế độ ăn
+                  <input value={planGoal} maxLength={200} onChange={(e) => setPlanGoal(e.target.value)} placeholder="Eat Clean, Ăn chay..." style={{ padding: "7px 10px", borderRadius: 8, border: "1px solid #cfdcd0", background: "#fff" }} />
+                </label>
+                <button type="submit" className="btn-sm btn-primary" style={{ height: 36 }} disabled={planLoading}>
+                  {planLoading ? "Đang lập lịch..." : "✨ Lập thực đơn AI"}
+                </button>
+              </form>
+              {planError && <p style={{ color: "#b91c1c", fontSize: 12, margin: "8px 0 0" }}>{planError}</p>}
+              {mealPlanResult && (
+                <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px dashed #cfe0cc" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
+                    <div>
+                      <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "#187342" }}>💡 {mealPlanResult.summary}</p>
+                      <small style={{ color: "#556458", fontSize: 12 }}>
+                        Dự kiến nguyên liệu: <strong>{formatPrice(mealPlanResult.estimated_cost)}</strong> · {mealPlanResult.shopping_list.length} mặt hàng
+                      </small>
+                    </div>
+                    {canShop && mealPlanResult.shopping_list.length > 0 && (
+                      <button type="button" className="btn-sm btn-primary" onClick={addMealPlanToCart}>
+                        🛒 Thêm tất cả ({mealPlanResult.shopping_list.length} món) vào giỏ
+                      </button>
+                    )}
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+                    {mealPlanResult.days.map((d) => (
+                      <article key={d.day} style={{ background: "#fff", border: "1px solid #dfe8dc", borderRadius: 12, padding: 12, display: "grid", gap: 5 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <strong style={{ color: "#136137", fontSize: 13 }}>Ngày {d.day}</strong>
+                          {d.calories_total && <small style={{ color: "#68786b", fontSize: 11 }}>🔥 ~{d.calories_total} kcal</small>}
+                        </div>
+                        <div style={{ fontSize: 12, color: "#2d3d31" }}><strong>Sáng:</strong> {d.breakfast}</div>
+                        <div style={{ fontSize: 12, color: "#2d3d31" }}><strong>Trưa:</strong> {d.lunch}</div>
+                        <div style={{ fontSize: 12, color: "#2d3d31" }}><strong>Tối:</strong> {d.dinner}</div>
+                      </article>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

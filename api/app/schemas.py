@@ -336,6 +336,13 @@ class DietFilterRequest(BaseModel):
     limit: int = Field(default=8, ge=1, le=20)
 
 
+class MealPlanRequest(BaseModel):
+    days: int = Field(default=3, ge=1, le=7)
+    servings: int = Field(default=2, ge=1, le=20)
+    budget_vnd: int | None = Field(default=None, ge=50000, le=20000000)
+    diet_goal: str = Field(default="", max_length=200)
+
+
 class ForecastRow(BaseModel):
     product_id: int
     product_name: str

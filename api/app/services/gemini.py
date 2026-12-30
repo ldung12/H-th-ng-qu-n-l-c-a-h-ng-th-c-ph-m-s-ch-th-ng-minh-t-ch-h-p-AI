@@ -499,6 +499,180 @@ async def generate_support_reply(
     if not settings.gemini_api_key:
         return _fallback_support_reply(question, customer_name, products, orders, coupons)
 
+
+def _fallback_meal_plan(
+    products: list[dict],
+    days: int = 3,
+    servings: int = 2,
+    budget_vnd: int | None = None,
+    diet_goal: str = "",
+) -> dict:
+    goal_lower = diet_goal.lower().strip()
+    is_vegan = any(k in goal_lower for k in ("chay", "vegan", "thuần thực vật"))
+    is_fit = any(k in goal_lower for k in ("giảm cân", "eat clean", "ít calo", "healthy", "tăng cơ"))
+
+    veggies = [p for p in products if "rau" in p["category"].lower()]
+    fruits = [p for p in products if "trái" in p["category"].lower()]
+    proteins = [
+        p for p in products
+        if not is_vegan and any(k in p["category"].lower() for k in ("thịt", "hải", "trứng", "sữa"))
+    ]
+    grains = [p for p in products if any(k in p["category"].lower() for k in ("hạt", "ngũ", "gia"))]
+
+    pool = veggies + fruits + grains + (proteins if not is_vegan else [])
+    if not pool:
+        pool = products
+
+    def pick(lst: list[dict], idx: int, default_name: str) -> dict | None:
+        if not lst:
+            return None
+        return lst[idx % len(lst)]
+
+    day_plans = []
+    chosen_map: dict[int, int] = {}
+    running_cost = 0
+
+    for d in range(1, days + 1):
+        f_item = pick(fruits or grains or pool, d - 1, "Trái cây tươi")
+        v_item = pick(veggies or pool, d - 1, "Rau xanh")
+        p_item = pick(proteins or grains or pool, d - 1, "Đạm thực vật" if is_vegan else "Thịt/Cá tươi")
+        v_item2 = pick(veggies or pool, d, "Rau củ luộc")
+
+        breakfast = (
+            f"Yến mạch / Ngũ cốc kèm {f_item['name']}" if f_item else "Ngũ cốc nguyên hạt & trái cây"
+        )
+        lunch = (
+            f"{p_item['name']} áp chảo + {v_item['name']} xào tỏi"
+            if p_item and v_item
+            else "Cơm gạo lứt + rau củ hấp"
+        )
+        dinner = (
+            f"Canh / Salad {v_item2['name']} thanh nhẹ"
+            if is_fit or is_vegan
+            else f"Món kho/nướng nhẹ với {v_item2['name'] if v_item2 else 'rau xanh'}"
+        )
+
+        day_items = [x for x in (f_item, v_item, p_item, v_item2) if x is not None]
+        for item in day_items:
+            unit_price = int(round(item["price"] * (100 - item.get("discount_percent", 0)) / 100))
+            if budget_vnd is None or running_cost + unit_price <= budget_vnd or not chosen_map:
+                if item["id"] not in chosen_map:
+                    chosen_map[item["id"]] = 1
+                    running_cost += unit_price
+
+        day_plans.append({
+            "day": d,
+            "breakfast": breakfast,
+            "lunch": lunch,
+            "dinner": dinner,
+            "calories_total": 1450 if is_fit else 1850,
+        })
+
+    shopping_list = [
+        {"product_id": pid, "quantity": qty}
+        for pid, qty in list(chosen_map.items())[:10]
+    ]
+    goal_note = f" theo mục tiêu '{diet_goal}'" if diet_goal else ""
+    return {
+        "summary": f"Thực đơn {days} ngày cho {servings} người{goal_note}, cân bằng rau xanh, vitamin và năng lượng.",
+        "estimated_cost": running_cost,
+        "days": day_plans,
+        "shopping_list": shopping_list,
+        "model": "smart-meal-planner-fallback",
+    }
+
+
+async def generate_meal_plan(
+    products: list[dict],
+    days: int = 3,
+    servings: int = 2,
+    budget_vnd: int | None = None,
+    diet_goal: str = "",
+) -> dict:
+    """Lập thực đơn 1-7 ngày kèm danh sách đi chợ bằng Gemini (kèm fallback thông minh)."""
+    if not products:
+        return {"summary": "Chưa có sản phẩm khả dụng.", "estimated_cost": 0, "days": [], "shopping_list": [], "model": "none"}
+
+    if not settings.gemini_api_key:
+        return _fallback_meal_plan(products, days, servings, budget_vnd, diet_goal)
+
+    catalog_lines = [
+        f"- ID {p['id']}: {p['name']} ({p['category']}, {int(round(p['price'] * (100 - p.get('discount_percent', 0)) / 100))}đ/{p['unit']})"
+        for p in products[:55]
+    ]
+    budget_line = f"Ngân sách tối đa: {budget_vnd:,}đ." if budget_vnd else "Ngân sách linh hoạt."
+    goal_line = f"Chế độ / mục tiêu: {diet_goal}." if diet_goal else "Bữa cơm gia đình cân bằng."
+
+    prompt = f"""Bạn là chuyên gia dinh dưỡng của cửa hàng thực phẩm sạch GreenMart.
+Hãy lập thực đơn {days} ngày cho {servings} người ăn. {goal_line} {budget_line}
+Chỉ chọn nguyên liệu chính từ danh sách sản phẩm sau:
+{chr(10).join(catalog_lines)}
+
+Trả về JSON đúng schema (không kèm markdown):
+{{
+  "summary": "1 câu tóm tắt thực đơn",
+  "days": [
+    {{
+      "day": 1,
+      "breakfast": "tên bữa sáng",
+      "lunch": "tên bữa trưa",
+      "dinner": "tên bữa tối",
+      "calories_total": 1700
+    }}
+  ],
+  "shopping_list": [
+    {{ "product_id": 1, "quantity": 1 }}
+  ]
+}}
+"""
+    async with httpx.AsyncClient(timeout=30) as client:
+        for model in dict.fromkeys(MODELS):
+            if not model:
+                continue
+            url = (
+                "https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model}:generateContent?key={settings.gemini_api_key}"
+            )
+            try:
+                response = await client.post(
+                    url,
+                    json={
+                        "contents": [{"parts": [{"text": prompt}]}],
+                        "generationConfig": {"temperature": 0.4},
+                    },
+                )
+                if response.status_code >= 400:
+                    continue
+                data = response.json()
+                text = data["candidates"][0]["content"]["parts"][0]["text"]
+                parsed = _extract_json(text)
+                if isinstance(parsed, dict) and isinstance(parsed.get("days"), list):
+                    by_id = {p["id"]: p for p in products}
+                    shopping = []
+                    est_cost = 0
+                    for item in parsed.get("shopping_list", [])[:12]:
+                        if not isinstance(item, dict) or not str(item.get("product_id", "")).isdigit():
+                            continue
+                        pid = int(item["product_id"])
+                        if pid not in by_id:
+                            continue
+                        qty = max(1, min(5, int(item.get("quantity", 1) or 1)))
+                        p = by_id[pid]
+                        unit_price = int(round(p["price"] * (100 - p.get("discount_percent", 0)) / 100))
+                        est_cost += unit_price * qty
+                        shopping.append({"product_id": pid, "quantity": qty})
+                    return {
+                        "summary": str(parsed.get("summary", "")).strip(),
+                        "estimated_cost": est_cost,
+                        "days": parsed["days"][:days],
+                        "shopping_list": shopping,
+                        "model": model,
+                    }
+            except Exception:  # noqa: BLE001
+                continue
+
+    return _fallback_meal_plan(products, days, servings, budget_vnd, diet_goal)
+
     product_lines = [
         f"- {p['name']} ({p['category']}): {int(round(p['price'] * (100 - p.get('discount_percent', 0)) / 100))}đ/{p['unit']}, tồn {p['stock']}, nguồn {p.get('origin', '')}"
         for p in products[:45]
@@ -561,3 +735,177 @@ Tin nhắn mới của khách: "{question}"
                 continue
 
     return _fallback_support_reply(question, customer_name, products, orders, coupons)
+
+
+def _fallback_meal_plan(
+    products: list[dict],
+    days: int = 3,
+    servings: int = 2,
+    budget_vnd: int | None = None,
+    diet_goal: str = "",
+) -> dict:
+    goal_lower = diet_goal.lower().strip()
+    is_vegan = any(k in goal_lower for k in ("chay", "vegan", "thuần thực vật"))
+    is_fit = any(k in goal_lower for k in ("giảm cân", "eat clean", "ít calo", "healthy", "tăng cơ"))
+
+    veggies = [p for p in products if "rau" in p["category"].lower()]
+    fruits = [p for p in products if "trái" in p["category"].lower()]
+    proteins = [
+        p for p in products
+        if not is_vegan and any(k in p["category"].lower() for k in ("thịt", "hải", "trứng", "sữa"))
+    ]
+    grains = [p for p in products if any(k in p["category"].lower() for k in ("hạt", "ngũ", "gia"))]
+
+    pool = veggies + fruits + grains + (proteins if not is_vegan else [])
+    if not pool:
+        pool = products
+
+    def pick(lst: list[dict], idx: int, default_name: str) -> dict | None:
+        if not lst:
+            return None
+        return lst[idx % len(lst)]
+
+    day_plans = []
+    chosen_map: dict[int, int] = {}
+    running_cost = 0
+
+    for d in range(1, days + 1):
+        f_item = pick(fruits or grains or pool, d - 1, "Trái cây tươi")
+        v_item = pick(veggies or pool, d - 1, "Rau xanh")
+        p_item = pick(proteins or grains or pool, d - 1, "Đạm thực vật" if is_vegan else "Thịt/Cá tươi")
+        v_item2 = pick(veggies or pool, d, "Rau củ luộc")
+
+        breakfast = (
+            f"Yến mạch / Ngũ cốc kèm {f_item['name']}" if f_item else "Ngũ cốc nguyên hạt & trái cây"
+        )
+        lunch = (
+            f"{p_item['name']} áp chảo + {v_item['name']} xào tỏi"
+            if p_item and v_item
+            else "Cơm gạo lứt + rau củ hấp"
+        )
+        dinner = (
+            f"Canh / Salad {v_item2['name']} thanh nhẹ"
+            if is_fit or is_vegan
+            else f"Món kho/nướng nhẹ với {v_item2['name'] if v_item2 else 'rau xanh'}"
+        )
+
+        day_items = [x for x in (f_item, v_item, p_item, v_item2) if x is not None]
+        for item in day_items:
+            unit_price = int(round(item["price"] * (100 - item.get("discount_percent", 0)) / 100))
+            if budget_vnd is None or running_cost + unit_price <= budget_vnd or not chosen_map:
+                if item["id"] not in chosen_map:
+                    chosen_map[item["id"]] = 1
+                    running_cost += unit_price
+
+        day_plans.append({
+            "day": d,
+            "breakfast": breakfast,
+            "lunch": lunch,
+            "dinner": dinner,
+            "calories_total": 1450 if is_fit else 1850,
+        })
+
+    shopping_list = [
+        {"product_id": pid, "quantity": qty}
+        for pid, qty in list(chosen_map.items())[:10]
+    ]
+    goal_note = f" theo mục tiêu '{diet_goal}'" if diet_goal else ""
+    return {
+        "summary": f"Thực đơn {days} ngày cho {servings} người{goal_note}, cân bằng rau xanh, vitamin và năng lượng.",
+        "estimated_cost": running_cost,
+        "days": day_plans,
+        "shopping_list": shopping_list,
+        "model": "smart-meal-planner-fallback",
+    }
+
+
+async def generate_meal_plan(
+    products: list[dict],
+    days: int = 3,
+    servings: int = 2,
+    budget_vnd: int | None = None,
+    diet_goal: str = "",
+) -> dict:
+    """Lập thực đơn 1-7 ngày kèm danh sách đi chợ bằng Gemini (kèm fallback thông minh)."""
+    if not products:
+        return {"summary": "Chưa có sản phẩm khả dụng.", "estimated_cost": 0, "days": [], "shopping_list": [], "model": "none"}
+
+    if not settings.gemini_api_key:
+        return _fallback_meal_plan(products, days, servings, budget_vnd, diet_goal)
+
+    catalog_lines = [
+        f"- ID {p['id']}: {p['name']} ({p['category']}, {int(round(p['price'] * (100 - p.get('discount_percent', 0)) / 100))}đ/{p['unit']})"
+        for p in products[:55]
+    ]
+    budget_line = f"Ngân sách tối đa: {budget_vnd:,}đ." if budget_vnd else "Ngân sách linh hoạt."
+    goal_line = f"Chế độ / mục tiêu: {diet_goal}." if diet_goal else "Bữa cơm gia đình cân bằng."
+
+    prompt = f"""Bạn là chuyên gia dinh dưỡng của cửa hàng thực phẩm sạch GreenMart.
+Hãy lập thực đơn {days} ngày cho {servings} người ăn. {goal_line} {budget_line}
+Chỉ chọn nguyên liệu chính từ danh sách sản phẩm sau:
+{chr(10).join(catalog_lines)}
+
+Trả về JSON đúng schema (không kèm markdown):
+{{
+  "summary": "1 câu tóm tắt thực đơn",
+  "days": [
+    {{
+      "day": 1,
+      "breakfast": "tên bữa sáng",
+      "lunch": "tên bữa trưa",
+      "dinner": "tên bữa tối",
+      "calories_total": 1700
+    }}
+  ],
+  "shopping_list": [
+    {{ "product_id": 1, "quantity": 1 }}
+  ]
+}}
+"""
+    async with httpx.AsyncClient(timeout=30) as client:
+        for model in dict.fromkeys(MODELS):
+            if not model:
+                continue
+            url = (
+                "https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model}:generateContent?key={settings.gemini_api_key}"
+            )
+            try:
+                response = await client.post(
+                    url,
+                    json={
+                        "contents": [{"parts": [{"text": prompt}]}],
+                        "generationConfig": {"temperature": 0.4},
+                    },
+                )
+                if response.status_code >= 400:
+                    continue
+                data = response.json()
+                text = data["candidates"][0]["content"]["parts"][0]["text"]
+                parsed = _extract_json(text)
+                if isinstance(parsed, dict) and isinstance(parsed.get("days"), list):
+                    by_id = {p["id"]: p for p in products}
+                    shopping = []
+                    est_cost = 0
+                    for item in parsed.get("shopping_list", [])[:12]:
+                        if not isinstance(item, dict) or not str(item.get("product_id", "")).isdigit():
+                            continue
+                        pid = int(item["product_id"])
+                        if pid not in by_id:
+                            continue
+                        qty = max(1, min(5, int(item.get("quantity", 1) or 1)))
+                        p = by_id[pid]
+                        unit_price = int(round(p["price"] * (100 - p.get("discount_percent", 0)) / 100))
+                        est_cost += unit_price * qty
+                        shopping.append({"product_id": pid, "quantity": qty})
+                    return {
+                        "summary": str(parsed.get("summary", "")).strip(),
+                        "estimated_cost": est_cost,
+                        "days": parsed["days"][:days],
+                        "shopping_list": shopping,
+                        "model": model,
+                    }
+            except Exception:  # noqa: BLE001
+                continue
+
+    return _fallback_meal_plan(products, days, servings, budget_vnd, diet_goal)

@@ -1606,3 +1606,22 @@ def test_ai_diet_filter_excludes_meat_for_vegan_and_returns_reasons(client, monk
     assert "Test Apple" in names
     assert "Ức gà sạch" not in names
     assert data["advice"]
+
+
+def test_ai_meal_plan_generates_days_and_shopping_list(client, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "gemini_api_key", "")
+    res = client.post(
+        "/recipes/meal-plan",
+        json={"days": 3, "servings": 2, "budget_vnd": 300000, "diet_goal": "Ăn chay"},
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data["days"]) == 3
+    assert data["days"][0]["day"] == 1
+    assert data["days"][0]["breakfast"]
+    assert data["days"][0]["lunch"]
+    assert data["days"][0]["dinner"]
+    assert len(data["shopping_list"]) >= 1
+    assert data["shopping_list"][0]["product"]["id"] == client.product_id
