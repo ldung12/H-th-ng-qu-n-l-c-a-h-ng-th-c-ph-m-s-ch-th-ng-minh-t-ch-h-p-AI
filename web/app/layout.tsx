@@ -11,6 +11,7 @@ const beVietnam = Be_Vietnam_Pro({
 export const metadata: Metadata = {
   title: "GreenMart | Thực phẩm tươi mỗi ngày",
   description: "Chọn thực phẩm sạch, tươi ngon cho bữa cơm gia đình.",
+  manifest: "/manifest.json",
 };
 
 export default function RootLayout({

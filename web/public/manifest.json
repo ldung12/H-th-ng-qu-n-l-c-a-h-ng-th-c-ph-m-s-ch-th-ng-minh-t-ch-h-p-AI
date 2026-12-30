@@ -1,0 +1,10 @@
+{
+  "name": "GreenMart — Thực phẩm sạch thông minh",
+  "short_name": "GreenMart",
+  "description": "Cửa hàng thực phẩm sạch tích hợp AI gợi ý thực đơn và thanh toán VietQR.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f8f4",
+  "theme_color": "#187342",
+  "lang": "vi"
+}

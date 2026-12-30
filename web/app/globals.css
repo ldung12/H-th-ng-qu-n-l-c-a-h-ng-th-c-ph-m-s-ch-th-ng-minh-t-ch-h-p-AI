@@ -4903,3 +4903,60 @@ body {
     gap: 22px;
   }
 }
+
+/* Dark Mode ([data-theme="dark"]) */
+[data-theme="dark"] body {
+  background: #0d1611;
+  color: #e4efe6;
+}
+
+[data-theme="dark"] .site-header {
+  background: rgba(15, 27, 20, 0.9);
+  border-bottom-color: #213729;
+}
+
+[data-theme="dark"] .brand strong,
+[data-theme="dark"] .shop-heading h2,
+[data-theme="dark"] .product-info h3 {
+  color: #eef7ef;
+}
+
+[data-theme="dark"] .header-links a,
+[data-theme="dark"] .brand small,
+[data-theme="dark"] .shop-heading > div > p,
+[data-theme="dark"] .product-description,
+[data-theme="dark"] .product-origin {
+  color: #a8bfae;
+}
+
+[data-theme="dark"] .product-card,
+[data-theme="dark"] .benefits > div,
+[data-theme="dark"] .shop-toolbar,
+[data-theme="dark"] .search-box,
+[data-theme="dark"] .cart-item-card,
+[data-theme="dark"] .cart-checkout-card,
+[data-theme="dark"] .admin-modal-box,
+[data-theme="dark"] .modal {
+  background: #14221a;
+  border-color: #243b2d;
+  color: #e4efe6;
+}
+
+[data-theme="dark"] .diet-ai-box,
+[data-theme="dark"] .coupon-ticket {
+  background: #16281e;
+  border-color: #294936;
+}
+
+[data-theme="dark"] .category-chip {
+  background: #16251c;
+  border-color: #274030;
+  color: #cbe0cf;
+}
+
+[data-theme="dark"] .search-box input,
+[data-theme="dark"] .filter-field input,
+[data-theme="dark"] .filter-field select {
+  color: #eef7ef;
+  background: transparent;
+}

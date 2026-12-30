@@ -394,6 +394,69 @@ export default function Home() {
     }
   });
   const [allergyInput, setAllergyInput] = useState("");
+  const [darkMode, setDarkMode] = useState(false);
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [weeklyBox, setWeeklyBox] = useState<{ dayLabel: string; items: Record<number, number> } | null>(null);
+
+  useEffect(() => {
+    try {
+      const savedTheme = localStorage.getItem("gm_theme");
+      if (savedTheme === "dark") {
+        document.documentElement.setAttribute("data-theme", "dark");
+        window.setTimeout(() => setDarkMode(true), 0);
+      }
+      const rawBox = localStorage.getItem("gm_weekly_box");
+      if (rawBox) {
+        const parsed = JSON.parse(rawBox) as { dayLabel: string; items: Record<number, number> };
+        if (parsed?.items && Object.keys(parsed.items).length > 0) {
+          window.setTimeout(() => setWeeklyBox(parsed), 0);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  function toggleDarkMode() {
+    const next = !darkMode;
+    setDarkMode(next);
+    document.documentElement.setAttribute("data-theme", next ? "dark" : "light");
+    try {
+      localStorage.setItem("gm_theme", next ? "dark" : "light");
+    } catch {
+      // ignore
+    }
+  }
+
+  function startVoiceSearch() {
+    const win = window as unknown as {
+      SpeechRecognition?: new () => { lang: string; interimResults: boolean; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onerror: () => void; onend: () => void; start: () => void };
+      webkitSpeechRecognition?: new () => { lang: string; interimResults: boolean; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onerror: () => void; onend: () => void; start: () => void };
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      showStoreToast("Trình duyệt hiện tại chưa hỗ trợ tìm kiếm giọng nói.");
+      return;
+    }
+    const recognition = new SpeechRec();
+    recognition.lang = "vi-VN";
+    recognition.interimResults = false;
+    setVoiceListening(true);
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript?.trim() || "";
+      if (transcript) {
+        setProductPage(1);
+        setSearch(transcript);
+        showStoreToast(`🎤 Đang tìm: "${transcript}"`);
+      }
+    };
+    recognition.onerror = () => {
+      setVoiceListening(false);
+      showStoreToast("Không nghe rõ giọng nói, bạn thử lại nhé.");
+    };
+    recognition.onend = () => setVoiceListening(false);
+    recognition.start();
+  }
 
   function updateAllergies(next: string[]) {
     setAllergies(next);
@@ -1722,6 +1785,27 @@ export default function Home() {
               <span className="cart-count">{itemCount}</span>
             </Link>
           )}
+          <button
+            type="button"
+            onClick={toggleDarkMode}
+            title={darkMode ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
+            aria-label="Đổi giao diện sáng/tối"
+            style={{
+              border: "1px solid #d5e2d3",
+              background: darkMode ? "#1b3325" : "#fff",
+              color: darkMode ? "#fde68a" : "#173322",
+              borderRadius: 999,
+              width: 36,
+              height: 36,
+              cursor: "pointer",
+              fontSize: 15,
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            {darkMode ? "☀️" : "🌙"}
+          </button>
         </div>
       </header>
 
@@ -1951,6 +2035,28 @@ export default function Home() {
               {favoritesOnly ? "Xem tất cả sản phẩm" : `♡ Yêu thích (${favoriteIds.length})`}
             </button>
           )}
+          {canShop && weeklyBox && (
+            <button
+              type="button"
+              className="btn-sm btn-secondary"
+              title={`Nạp nhanh giỏ định kỳ (${weeklyBox.dayLabel})`}
+              onClick={() => {
+                const next = { ...cart };
+                let count = 0;
+                for (const [pidStr, qty] of Object.entries(weeklyBox.items)) {
+                  const prod = products.find((p) => p.id === Number(pidStr) && p.is_active && p.stock > 0);
+                  if (prod) {
+                    next[prod.id] = Math.min(prod.stock, (next[prod.id] ?? 0) + qty);
+                    count += 1;
+                  }
+                }
+                setCart(next);
+                showStoreToast(`🔄 Đã nạp ${count} món từ Giỏ định kỳ (${weeklyBox.dayLabel})`);
+              }}
+            >
+              🔄 Giỏ định kỳ ({weeklyBox.dayLabel})
+            </button>
+          )}
           <div className="product-search">
             <label className="search-box">
               <span aria-hidden="true">⌕</span>
@@ -2012,6 +2118,25 @@ export default function Home() {
                 }}
               >
                 {imageSearchLoading ? "⏳" : "📷"}
+              </button>
+              <button
+                type="button"
+                title="Tìm kiếm bằng giọng nói (Tiếng Việt)"
+                aria-label="Tìm kiếm bằng giọng nói"
+                onClick={startVoiceSearch}
+                style={{
+                  border: "none",
+                  background: voiceListening ? "#fee2e2" : "#eef7ef",
+                  color: voiceListening ? "#b91c1c" : "#187342",
+                  borderRadius: 8,
+                  padding: "4px 8px",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
+              >
+                {voiceListening ? "🔴" : "🎤"}
               </button>
             </label>
             {showProductSuggestions && search.trim() && productSuggestions.length > 0 && (

@@ -134,6 +134,10 @@ export default function CartPage() {
   const [copiedField, setCopiedField] = useState("");
   const [qrSecondsLeft, setQrSecondsLeft] = useState<number | null>(null);
   const [lastOrderCart, setLastOrderCart] = useState<Record<number, number>>({});
+  const [deliverySlot, setDeliverySlot] = useState("Giao nhanh 2h (trong ngày)");
+  const [shipperNote, setShipperNote] = useState("");
+  const [saveWeeklyBox, setSaveWeeklyBox] = useState(false);
+  const [weeklyDay, setWeeklyDay] = useState("Thứ 2 hàng tuần");
 
   function restoreLastOrderCart() {
     if (!Object.keys(lastOrderCart).length) return;
@@ -561,13 +565,25 @@ export default function CartPage() {
     setSubmitting(true);
     setError("");
     try {
+      const fullAddress = `${address.trim()} · [${deliverySlot}]${shipperNote.trim() ? ` (Ghi chú: ${shipperNote.trim()})` : ""}`;
+      if (saveWeeklyBox) {
+        try {
+          const boxSnapshot: Record<number, number> = {};
+          for (const product of cartProducts) {
+            if ((cart[product.id] ?? 0) > 0) boxSnapshot[product.id] = cart[product.id];
+          }
+          localStorage.setItem("gm_weekly_box", JSON.stringify({ dayLabel: weeklyDay, items: boxSnapshot }));
+        } catch {
+          // ignore
+        }
+      }
       const response = await smartFetch("/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           customer_name: name.trim(),
           customer_phone: phone.trim(),
-          delivery_address: address.trim(),
+          delivery_address: fullAddress.slice(0, 500),
           coupon_code: activeCoupon?.code,
           payment_method: paymentMethod,
           loyalty_points_to_redeem: usedPoints,
@@ -907,6 +923,31 @@ export default function CartPage() {
                   </label>
                   {address.trim() && phone.trim() && !addresses.some((saved) => saved.address === address.trim()) && <button className="cart-save-address" type="button" onClick={() => void saveAddress()} disabled={savingAddress}>{savingAddress ? "Đang lưu..." : "＋ Lưu địa chỉ này cho lần sau"}</button>}
                   {addressMessage && <small className="cart-address-message" role="status">{addressMessage}</small>}
+                  <label>Khung giờ nhận hàng
+                    <select value={deliverySlot} onChange={(event) => setDeliverySlot(event.target.value)}>
+                      <option value="Giao nhanh 2h (trong ngày)">⚡ Giao nhanh 2h (trong ngày)</option>
+                      <option value="Sáng (08:00 - 11:00)">🌅 Buổi sáng (08:00 - 11:00)</option>
+                      <option value="Chiều (14:00 - 17:00)">☀️ Buổi chiều (14:00 - 17:00)</option>
+                      <option value="Tối (18:00 - 20:00)">🌙 Buổi tối (18:00 - 20:00)</option>
+                    </select>
+                  </label>
+                  <label>Ghi chú cho shipper (tùy chọn)
+                    <input maxLength={160} value={shipperNote} onChange={(event) => setShipperNote(event.target.value)} placeholder="VD: Gọi trước khi giao, gửi bảo vệ..." />
+                  </label>
+                  <div style={{ padding: "8px 10px", background: "#f7fbf5", border: "1px solid #dce8d9", borderRadius: 10, display: "grid", gap: 6 }}>
+                    <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 600, cursor: "pointer", margin: 0 }}>
+                      <input type="checkbox" checked={saveWeeklyBox} onChange={(e) => setSaveWeeklyBox(e.target.checked)} style={{ width: "auto" }} />
+                      <span>🔄 Lưu thành Giỏ hàng định kỳ hàng tuần</span>
+                    </label>
+                    {saveWeeklyBox && (
+                      <select value={weeklyDay} onChange={(e) => setWeeklyDay(e.target.value)} style={{ fontSize: 12 }}>
+                        <option value="Thứ 2 hàng tuần">Mỗi Thứ 2 hàng tuần</option>
+                        <option value="Thứ 4 hàng tuần">Mỗi Thứ 4 hàng tuần</option>
+                        <option value="Thứ 6 hàng tuần">Mỗi Thứ 6 hàng tuần</option>
+                        <option value="Chủ nhật hàng tuần">Mỗi Chủ nhật hàng tuần</option>
+                      </select>
+                    )}
+                  </div>
                   <label className="cart-coupon-label" htmlFor="cart-coupon">Mã giảm giá</label>
                   <div className="cart-coupon-entry">
                     <input id="cart-coupon" value={couponCode} maxLength={40} onChange={(event) => { setCouponCode(event.target.value); setCouponPreview(null); setCouponMessage(""); }} placeholder="Nhập hoặc chọn mã ưu đãi bên dưới" />

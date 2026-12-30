@@ -342,6 +342,53 @@ export default function AdminPage() {
   // Filter states
   const [forecastSearch, setForecastSearch] = useState("");
   const [forecastUrgency, setForecastUrgency] = useState("all");
+  const [suppliers, setSuppliers] = useState<{ id: number; name: string; phone: string; category: string }[]>(() => {
+    try {
+      const raw = typeof window !== "undefined" ? localStorage.getItem("gm_suppliers") : null;
+      if (raw) return JSON.parse(raw) as { id: number; name: string; phone: string; category: string }[];
+    } catch {
+      // ignore
+    }
+    return [
+      { id: 1, name: "HTX Rau Sạch Đà Lạt", phone: "0263 382 1199", category: "Rau củ hữu cơ" },
+      { id: 2, name: "Trang Trại Trái Cây Miền Tây", phone: "0273 391 4455", category: "Trái cây tươi" },
+      { id: 3, name: "Thực Phẩm Sạch Đồng Nai", phone: "0251 388 7766", category: "Thịt & Hải sản" },
+    ];
+  });
+  const [supplierForm, setSupplierForm] = useState({ name: "", phone: "", category: "" });
+
+  const saveSuppliers = (next: { id: number; name: string; phone: string; category: string }[]) => {
+    setSuppliers(next);
+    try {
+      localStorage.setItem("gm_suppliers", JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
+  const printRestockPO = () => {
+    const needed = forecasts
+      .map((row) => ({
+        ...row,
+        qty: Math.max(0, Math.max(row.min_stock * 2 - row.current_stock, Math.ceil(row.predicted_next_7_days) - row.current_stock)),
+      }))
+      .filter((row) => row.qty > 0);
+    if (!needed.length) {
+      notify("success", "Tồn kho hiện tại đang đủ cho dự báo 7 ngày tới.");
+      return;
+    }
+    const win = window.open("", "_blank", "width=620,height=720");
+    if (!win) return;
+    const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const rowsHtml = needed
+      .map(
+        (r) =>
+          `<tr><td>${esc(r.product_name)}</td><td>${esc(r.category)}</td><td style="text-align:center">${r.current_stock} ${esc(r.unit)}</td><td style="text-align:center">${Math.ceil(r.predicted_next_7_days)}</td><td style="text-align:center;font-weight:700;color:#187342">+${r.qty} ${esc(r.unit)}</td></tr>`,
+      )
+      .join("");
+    win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Phiếu đề xuất nhập kho AI</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#173322;font-size:13px}table{width:100%;border-collapse:collapse;margin:14px 0}th,td{border-bottom:1px solid #ddd;padding:8px 6px;text-align:left}th{background:#f3f7f1}@media print{button{display:none}}</style></head><body><h2>📋 GreenMart · Phiếu đề xuất nhập kho (Dự báo AI 7 ngày)</h2><div>Ngày lập: ${new Date().toLocaleDateString("vi-VN")} · Tổng mặt hàng cần nhập: <strong>${needed.length}</strong></div><table><thead><tr><th>Mặt hàng</th><th>Danh mục</th><th style="text-align:center">Tồn hiện tại</th><th style="text-align:center">Dự báo 7 ngày</th><th style="text-align:center">Đề xuất nhập</th></tr></thead><tbody>${rowsHtml}</tbody></table><button onclick="window.print()" style="padding:8px 14px;cursor:pointer">🖨️ In / Lưu PDF</button></body></html>`);
+    win.document.close();
+  };
   const [productSearch, setProductSearch] = useState("");
   const [productCategory, setProductCategory] = useState("all");
   const [orderSearch, setOrderSearch] = useState("");
@@ -2273,6 +2320,9 @@ export default function AdminPage() {
                   <option value="thấp">Đủ tồn kho 🟢 ({forecasts.filter((f) => f.urgency === "thấp").length})</option>
                 </select>
               </div>
+              <button type="button" className="btn-sm btn-primary" onClick={printRestockPO}>
+                📋 Xuất phiếu đề xuất nhập kho AI
+              </button>
             </div>
 
             {/* Forecast Table */}
@@ -3030,6 +3080,67 @@ export default function AdminPage() {
                   ))}
                 </div>
               ) : <p style={{ color: "#667268", fontSize: 12 }}>Không có mặt hàng nào dưới ngưỡng an toàn.</p>}
+
+              <h3 style={{ marginTop: 24 }}>🚚 Nhà cung cấp &amp; Nhà vườn ({suppliers.length})</h3>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!supplierForm.name.trim()) return;
+                  saveSuppliers([
+                    ...suppliers,
+                    {
+                      id: Date.now(),
+                      name: supplierForm.name.trim(),
+                      phone: supplierForm.phone.trim() || "Đang cập nhật",
+                      category: supplierForm.category.trim() || "Nông sản sạch",
+                    },
+                  ]);
+                  setSupplierForm({ name: "", phone: "", category: "" });
+                  notify("success", "Đã thêm nhà cung cấp mới.");
+                }}
+                style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 8, marginBottom: 12 }}
+              >
+                <input
+                  required
+                  placeholder="Tên nhà vườn / NCC"
+                  value={supplierForm.name}
+                  onChange={(e) => setSupplierForm({ ...supplierForm, name: e.target.value })}
+                />
+                <input
+                  placeholder="Số điện thoại"
+                  value={supplierForm.phone}
+                  onChange={(e) => setSupplierForm({ ...supplierForm, phone: e.target.value })}
+                />
+                <input
+                  placeholder="Nhóm hàng cung cấp"
+                  value={supplierForm.category}
+                  onChange={(e) => setSupplierForm({ ...supplierForm, category: e.target.value })}
+                />
+                <button type="submit" className="btn-sm btn-primary">＋ Thêm NCC</button>
+              </form>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead><tr><th>Nhà cung cấp</th><th>Liên hệ</th><th>Nhóm hàng</th><th></th></tr></thead>
+                  <tbody>
+                    {suppliers.map((sup) => (
+                      <tr key={sup.id}>
+                        <td><strong>{sup.name}</strong></td>
+                        <td>{sup.phone}</td>
+                        <td>{sup.category}</td>
+                        <td style={{ textAlign: "right" }}>
+                          <button
+                            type="button"
+                            className="btn-sm btn-danger"
+                            onClick={() => saveSuppliers(suppliers.filter((s) => s.id !== sup.id))}
+                          >
+                            Xóa
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </section>
             )}
 
