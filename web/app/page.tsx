@@ -2990,7 +2990,7 @@ export default function Home() {
                     </div>
 
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px dashed #d5ded1", paddingTop: 8 }}>
-                      <span style={{ fontSize: 11, color: "#667268" }}>
+                      <span style={{ fontSize: 11, color: "#667268", flex: 1 }}>
                         Trạng thái: <strong>{ORDER_STATUS_LABELS[ord.status || "pending"] || ord.status}</strong>
                         <span style={{ display: "block", marginTop: 4 }}>
                           Thanh toán: {ord.payment_method === "sepay" ? "QR SePay" : "Phương thức cũ (ngừng hỗ trợ)"} · {
@@ -3003,18 +3003,67 @@ export default function Home() {
                                 : "Chờ thanh toán"
                           }
                         </span>
-                        {ord.status_history?.length ? (
-                          <span style={{ display: "grid", gap: 3, marginTop: 6 }}>
-                            <strong>Tiến trình đơn hàng</strong>
-                            {ord.status_history.map((entry, index) => (
-                              <span key={`${ord.id}-${index}`}>
-                                {ORDER_STATUS_LABELS[entry.status] || entry.status}
-                                {" · "}
-                                {formatDate(entry.created_at)}
-                              </span>
-                            ))}
-                          </span>
-                        ) : null}
+                        {(() => {
+                          const steps = [
+                            { key: "pending", label: "Đặt hàng" },
+                            { key: "confirmed", label: "Xác nhận" },
+                            { key: "shipping", label: "Đang giao" },
+                            { key: "completed", label: "Hoàn thành" },
+                          ];
+                          const currentSt = ord.status || "pending";
+                          const isCancelled = currentSt === "cancelled";
+                          const stepIdx = currentSt === "completed" ? 3
+                            : (currentSt === "shipping" || currentSt === "delivering") ? 2
+                              : (currentSt === "confirmed" || currentSt === "preparing") ? 1
+                                : 0;
+                          return (
+                            <div style={{ marginTop: 10, padding: "10px 12px", background: "#fff", borderRadius: 10, border: "1px solid #e1e8dd" }}>
+                              {isCancelled ? (
+                                <div style={{ color: "#b91c1c", fontWeight: 700, fontSize: 12 }}>
+                                  ❌ Đơn hàng đã hủy
+                                </div>
+                              ) : (
+                                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, textAlign: "center" }}>
+                                  {steps.map((s, idx) => {
+                                    const done = idx <= stepIdx;
+                                    return (
+                                      <div key={s.key} style={{ display: "grid", justifyItems: "center", gap: 4 }}>
+                                        <span
+                                          style={{
+                                            width: 22,
+                                            height: 22,
+                                            borderRadius: 999,
+                                            display: "inline-flex",
+                                            alignItems: "center",
+                                            justifyContent: "center",
+                                            fontSize: 11,
+                                            fontWeight: 800,
+                                            background: done ? "#187342" : "#e5ece3",
+                                            color: done ? "#fff" : "#6c7a6f",
+                                          }}
+                                        >
+                                          {done ? "✓" : idx + 1}
+                                        </span>
+                                        <span style={{ fontSize: 10.5, fontWeight: done ? 700 : 500, color: done ? "#136137" : "#7c8b80" }}>
+                                          {s.label}
+                                        </span>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                              {ord.status_history?.length ? (
+                                <div style={{ display: "grid", gap: 2, marginTop: 8, paddingTop: 6, borderTop: "1px dashed #e5ece3", fontSize: 10.5, color: "#68786b" }}>
+                                  {ord.status_history.map((entry, index) => (
+                                    <span key={`${ord.id}-${index}`}>
+                                      • {ORDER_STATUS_LABELS[entry.status] || entry.status} ({formatDate(entry.created_at)})
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : null}
+                            </div>
+                          );
+                        })()}
                         {ord.delivery_address && (
                           <span style={{ display: "block", marginTop: 5 }}>
                             📍 Giao đến: {ord.delivery_address}
