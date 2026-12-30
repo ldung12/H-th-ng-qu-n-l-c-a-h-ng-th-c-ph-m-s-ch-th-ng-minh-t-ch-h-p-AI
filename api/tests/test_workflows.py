@@ -1693,3 +1693,21 @@ def test_order_status_email_triggered_on_status_change(client, monkeypatch):
     assert len(sent_calls) == 1
     assert sent_calls[0]["order_id"] == created["id"]
     assert "hủy" in sent_calls[0]["status_label"]
+
+
+def test_ai_image_search_matches_filename_fallback(client, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "gemini_api_key", "")
+    res = client.post(
+        "/products/image-search",
+        json={
+            "image_base64": "data:image/jpeg;base64,aGVsbG93b3JsZHRlc3RpbWFnZQ==",
+            "filename": "apple_tuoi.jpg",
+            "limit": 5,
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["detected_label"]
+    assert any(item["id"] == client.product_id for item in data["items"])

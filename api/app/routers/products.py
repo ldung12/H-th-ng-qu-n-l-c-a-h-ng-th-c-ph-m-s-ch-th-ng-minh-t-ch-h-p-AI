@@ -23,8 +23,8 @@ from ..models import (
     User,
     WishlistItem,
 )
-from ..schemas import BatchRestockIn, CategoryOut, DietFilterRequest, ProductCreate, ProductOut, ProductUpdate, RestockIn, ReviewCreate, ReviewOut
-from ..services.gemini import filter_products_by_diet
+from ..schemas import BatchRestockIn, CategoryOut, DietFilterRequest, ImageSearchRequest, ProductCreate, ProductOut, ProductUpdate, RestockIn, ReviewCreate, ReviewOut
+from ..services.gemini import filter_products_by_diet, search_products_by_image
 from ..services.inventory import InsufficientStockError, consume_stock, receive_stock
 from ..services.promotions import business_today, ensure_promotion_campaign, serialize_product, serialize_products
 
@@ -118,6 +118,35 @@ async def diet_filter_products(
     ]
     return {
         "advice": result.get("advice", ""),
+        "model": result.get("model", ""),
+        "items": items,
+    }
+
+
+@router.post("/image-search")
+async def image_search_products(
+    body: ImageSearchRequest,
+    db: Session = Depends(get_db),
+):
+    """Tìm kiếm sản phẩm tương đồng từ hình ảnh tải lên (Gemini Vision + fallback)."""
+    products = (
+        db.query(Product)
+        .filter(Product.is_active == 1, Product.stock > 0)
+        .order_by(Product.category, Product.name)
+        .all()
+    )
+    campaign = ensure_promotion_campaign(db)
+    serialized = serialize_products(products, campaign)
+    by_id = {item["id"]: item for item in serialized}
+    result = await search_products_by_image(
+        serialized,
+        image_base64=body.image_base64,
+        filename=body.filename,
+        limit=body.limit,
+    )
+    items = [by_id[pid] for pid in result.get("matched_ids", []) if pid in by_id]
+    return {
+        "detected_label": result.get("detected_label", ""),
         "model": result.get("model", ""),
         "items": items,
     }

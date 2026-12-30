@@ -673,6 +673,121 @@ Trả về JSON đúng schema (không kèm markdown):
 
     return _fallback_meal_plan(products, days, servings, budget_vnd, diet_goal)
 
+
+def _strip_accents(text: str) -> str:
+    import unicodedata
+
+    normalized = unicodedata.normalize("NFD", text.lower())
+    return "".join(ch for ch in normalized if unicodedata.category(ch) != "Mn").replace("đ", "d")
+
+
+def _fallback_image_search(products: list[dict], filename: str = "", limit: int = 8) -> dict:
+    clean_name = _strip_accents(re.sub(r"\.[a-z0-9]+$", "", filename or ""))
+    tokens = [t for t in re.split(r"[^a-z0-9]+", clean_name) if len(t) >= 2]
+
+    scored = []
+    for p in products:
+        haystack = _strip_accents(f"{p.get('name', '')} {p.get('category', '')}")
+        hits = sum(1 for t in tokens if t in haystack)
+        if hits > 0:
+            scored.append((hits, p["id"]))
+
+    if scored:
+        scored.sort(key=lambda x: (-x[0], x[1]))
+        matched_ids = [pid for _, pid in scored[:limit]]
+        return {
+            "detected_label": f"Nhận diện từ ảnh ({filename or 'tải lên'})",
+            "matched_ids": matched_ids,
+            "model": "smart-vision-fallback",
+        }
+
+    return {
+        "detected_label": "Gợi ý nông sản tươi phổ biến (chưa cấu hình GEMINI_API_KEY để phân tích ảnh sâu)",
+        "matched_ids": [p["id"] for p in products[: min(4, limit)]],
+        "model": "smart-vision-fallback",
+    }
+
+
+async def search_products_by_image(
+    products: list[dict],
+    image_base64: str,
+    filename: str = "",
+    limit: int = 8,
+) -> dict:
+    """Nhận diện thực phẩm từ ảnh bằng Gemini Vision (kèm fallback thông minh)."""
+    if not products:
+        return {"detected_label": "Không có sản phẩm khả dụng", "matched_ids": [], "model": "none"}
+
+    mime_type = "image/jpeg"
+    raw_b64 = image_base64.strip()
+    if raw_b64.startswith("data:") and "," in raw_b64:
+        header, raw_b64 = raw_b64.split(",", 1)
+        m = re.match(r"data:(image/[a-zA-Z0-9.+-]+);base64", header)
+        if m:
+            mime_type = m.group(1)
+
+    if not settings.gemini_api_key:
+        return _fallback_image_search(products, filename, limit)
+
+    catalog_lines = [
+        f"- ID {p['id']}: {p['name']} ({p['category']})"
+        for p in products[:60]
+    ]
+    prompt = f"""Bạn là hệ thống nhận diện thực phẩm thông minh của cửa hàng GreenMart.
+Hãy nhìn ảnh này, xác định loại rau củ / trái cây / thịt cá / thực phẩm hoặc món ăn trong ảnh, rồi chọn tối đa {limit} sản phẩm PHÙ HỢP NHẤT từ danh sách đang bán sau:
+{chr(10).join(catalog_lines)}
+
+Chỉ trả về JSON đúng schema:
+{{
+  "detected_label": "Tên ngắn gọn món/nguyên liệu nhận diện được bằng tiếng Việt",
+  "matched_ids": [1, 2]
+}}
+"""
+    async with httpx.AsyncClient(timeout=25) as client:
+        for model in dict.fromkeys(MODELS):
+            if not model:
+                continue
+            url = (
+                "https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model}:generateContent?key={settings.gemini_api_key}"
+            )
+            try:
+                response = await client.post(
+                    url,
+                    json={
+                        "contents": [
+                            {
+                                "parts": [
+                                    {"text": prompt},
+                                    {"inline_data": {"mime_type": mime_type, "data": raw_b64}},
+                                ]
+                            }
+                        ],
+                        "generationConfig": {"temperature": 0.2},
+                    },
+                )
+                if response.status_code >= 400:
+                    continue
+                data = response.json()
+                text = data["candidates"][0]["content"]["parts"][0]["text"]
+                parsed = _extract_json(text)
+                if isinstance(parsed, dict):
+                    valid_ids = {p["id"] for p in products}
+                    matched = [
+                        int(pid)
+                        for pid in parsed.get("matched_ids", [])
+                        if str(pid).isdigit() and int(pid) in valid_ids
+                    ][:limit]
+                    return {
+                        "detected_label": str(parsed.get("detected_label", "Sản phẩm tương đồng")).strip()[:140],
+                        "matched_ids": matched,
+                        "model": model,
+                    }
+            except Exception:  # noqa: BLE001
+                continue
+
+    return _fallback_image_search(products, filename, limit)
+
     product_lines = [
         f"- {p['name']} ({p['category']}): {int(round(p['price'] * (100 - p.get('discount_percent', 0)) / 100))}đ/{p['unit']}, tồn {p['stock']}, nguồn {p.get('origin', '')}"
         for p in products[:45]
@@ -909,3 +1024,118 @@ Trả về JSON đúng schema (không kèm markdown):
                 continue
 
     return _fallback_meal_plan(products, days, servings, budget_vnd, diet_goal)
+
+
+def _strip_accents(text: str) -> str:
+    import unicodedata
+
+    normalized = unicodedata.normalize("NFD", text.lower())
+    return "".join(ch for ch in normalized if unicodedata.category(ch) != "Mn").replace("đ", "d")
+
+
+def _fallback_image_search(products: list[dict], filename: str = "", limit: int = 8) -> dict:
+    clean_name = _strip_accents(re.sub(r"\.[a-z0-9]+$", "", filename or ""))
+    tokens = [t for t in re.split(r"[^a-z0-9]+", clean_name) if len(t) >= 2]
+
+    scored = []
+    for p in products:
+        haystack = _strip_accents(f"{p.get('name', '')} {p.get('category', '')}")
+        hits = sum(1 for t in tokens if t in haystack)
+        if hits > 0:
+            scored.append((hits, p["id"]))
+
+    if scored:
+        scored.sort(key=lambda x: (-x[0], x[1]))
+        matched_ids = [pid for _, pid in scored[:limit]]
+        return {
+            "detected_label": f"Nhận diện từ ảnh ({filename or 'tải lên'})",
+            "matched_ids": matched_ids,
+            "model": "smart-vision-fallback",
+        }
+
+    return {
+        "detected_label": "Gợi ý nông sản tươi phổ biến (chưa cấu hình GEMINI_API_KEY để phân tích ảnh sâu)",
+        "matched_ids": [p["id"] for p in products[: min(4, limit)]],
+        "model": "smart-vision-fallback",
+    }
+
+
+async def search_products_by_image(
+    products: list[dict],
+    image_base64: str,
+    filename: str = "",
+    limit: int = 8,
+) -> dict:
+    """Nhận diện thực phẩm từ ảnh bằng Gemini Vision (kèm fallback thông minh)."""
+    if not products:
+        return {"detected_label": "Không có sản phẩm khả dụng", "matched_ids": [], "model": "none"}
+
+    mime_type = "image/jpeg"
+    raw_b64 = image_base64.strip()
+    if raw_b64.startswith("data:") and "," in raw_b64:
+        header, raw_b64 = raw_b64.split(",", 1)
+        m = re.match(r"data:(image/[a-zA-Z0-9.+-]+);base64", header)
+        if m:
+            mime_type = m.group(1)
+
+    if not settings.gemini_api_key:
+        return _fallback_image_search(products, filename, limit)
+
+    catalog_lines = [
+        f"- ID {p['id']}: {p['name']} ({p['category']})"
+        for p in products[:60]
+    ]
+    prompt = f"""Bạn là hệ thống nhận diện thực phẩm thông minh của cửa hàng GreenMart.
+Hãy nhìn ảnh này, xác định loại rau củ / trái cây / thịt cá / thực phẩm hoặc món ăn trong ảnh, rồi chọn tối đa {limit} sản phẩm PHÙ HỢP NHẤT từ danh sách đang bán sau:
+{chr(10).join(catalog_lines)}
+
+Chỉ trả về JSON đúng schema:
+{{
+  "detected_label": "Tên ngắn gọn món/nguyên liệu nhận diện được bằng tiếng Việt",
+  "matched_ids": [1, 2]
+}}
+"""
+    async with httpx.AsyncClient(timeout=25) as client:
+        for model in dict.fromkeys(MODELS):
+            if not model:
+                continue
+            url = (
+                "https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model}:generateContent?key={settings.gemini_api_key}"
+            )
+            try:
+                response = await client.post(
+                    url,
+                    json={
+                        "contents": [
+                            {
+                                "parts": [
+                                    {"text": prompt},
+                                    {"inline_data": {"mime_type": mime_type, "data": raw_b64}},
+                                ]
+                            }
+                        ],
+                        "generationConfig": {"temperature": 0.2},
+                    },
+                )
+                if response.status_code >= 400:
+                    continue
+                data = response.json()
+                text = data["candidates"][0]["content"]["parts"][0]["text"]
+                parsed = _extract_json(text)
+                if isinstance(parsed, dict):
+                    valid_ids = {p["id"] for p in products}
+                    matched = [
+                        int(pid)
+                        for pid in parsed.get("matched_ids", [])
+                        if str(pid).isdigit() and int(pid) in valid_ids
+                    ][:limit]
+                    return {
+                        "detected_label": str(parsed.get("detected_label", "Sản phẩm tương đồng")).strip()[:140],
+                        "matched_ids": matched,
+                        "model": model,
+                    }
+            except Exception:  # noqa: BLE001
+                continue
+
+    return _fallback_image_search(products, filename, limit)

@@ -343,6 +343,12 @@ class MealPlanRequest(BaseModel):
     diet_goal: str = Field(default="", max_length=200)
 
 
+class ImageSearchRequest(BaseModel):
+    image_base64: str = Field(min_length=20, max_length=6_000_000)
+    filename: str = Field(default="", max_length=160)
+    limit: int = Field(default=8, ge=1, le=20)
+
+
 class ForecastRow(BaseModel):
     product_id: int
     product_name: str

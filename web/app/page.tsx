@@ -378,6 +378,46 @@ export default function Home() {
     shopping_list: { product: Product; quantity: number }[];
     model: string;
   } | null>(null);
+  const imageSearchInputRef = useRef<HTMLInputElement>(null);
+  const [imageSearchLoading, setImageSearchLoading] = useState(false);
+  const [imageSearchResult, setImageSearchResult] = useState<{
+    detected_label: string;
+    preview: string;
+    items: Product[];
+  } | null>(null);
+
+  function handleImageSearchFile(file: File | undefined) {
+    if (!file) return;
+    setImageSearchLoading(true);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!dataUrl) {
+        setImageSearchLoading(false);
+        return;
+      }
+      try {
+        const res = await smartFetch("/products/image-search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image_base64: dataUrl, filename: file.name, limit: 8 }),
+        });
+        if (!res.ok) throw new Error(await responseError(res));
+        const data = await res.json() as { detected_label: string; items: Product[] };
+        setImageSearchResult({
+          detected_label: data.detected_label,
+          preview: dataUrl,
+          items: data.items ?? [],
+        });
+      } catch (err: unknown) {
+        showStoreToast(err instanceof Error ? err.message : "Không thể nhận diện ảnh lúc này.");
+      } finally {
+        setImageSearchLoading(false);
+        if (imageSearchInputRef.current) imageSearchInputRef.current.value = "";
+      }
+    };
+    reader.readAsDataURL(file);
+  }
 
   async function runMealPlan() {
     setPlanLoading(true);
@@ -1825,6 +1865,33 @@ export default function Home() {
                   ×
                 </button>
               )}
+              <input
+                ref={imageSearchInputRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(event) => handleImageSearchFile(event.target.files?.[0])}
+              />
+              <button
+                type="button"
+                title="Tìm kiếm sản phẩm bằng hình ảnh (AI Vision)"
+                aria-label="Tìm kiếm bằng hình ảnh"
+                disabled={imageSearchLoading}
+                onClick={() => imageSearchInputRef.current?.click()}
+                style={{
+                  border: "none",
+                  background: "#eef7ef",
+                  color: "#187342",
+                  borderRadius: 8,
+                  padding: "4px 8px",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
+              >
+                {imageSearchLoading ? "⏳" : "📷"}
+              </button>
             </label>
             {showProductSuggestions && search.trim() && productSuggestions.length > 0 && (
               <div
@@ -2168,6 +2235,64 @@ export default function Home() {
             </div>
           </section>
         )}
+        {imageSearchResult && (
+          <section
+            aria-label="Kết quả tìm kiếm bằng hình ảnh AI"
+            style={{
+              margin: "0 0 22px",
+              padding: 16,
+              borderRadius: 18,
+              border: "1px solid #bfe0c1",
+              background: "linear-gradient(135deg, #f3faf2, #ffffff)",
+              boxShadow: "0 10px 24px rgba(20, 70, 38, 0.06)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 12 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={imageSearchResult.preview}
+                  alt="Ảnh tìm kiếm"
+                  style={{ width: 52, height: 52, objectFit: "cover", borderRadius: 10, border: "1px solid #cde2cc" }}
+                />
+                <div>
+                  <strong style={{ fontSize: 14, color: "#136137" }}>📷 AI Nhận diện: {imageSearchResult.detected_label}</strong>
+                  <small style={{ display: "block", color: "#5e6d61", fontSize: 12 }}>
+                    Tìm thấy {imageSearchResult.items.length} sản phẩm tương đồng trong cửa hàng
+                  </small>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn-sm btn-secondary"
+                onClick={() => setImageSearchResult(null)}
+              >
+                × Đóng kết quả ảnh
+              </button>
+            </div>
+            {imageSearchResult.items.length > 0 && (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
+                {imageSearchResult.items.map((item) => (
+                  <article key={item.id} style={{ background: "#fff", border: "1px solid #e1e8dd", borderRadius: 12, padding: 12, display: "grid", gap: 5 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span style={{ fontSize: 22 }} aria-hidden="true">{item.emoji}</span>
+                      <strong style={{ fontSize: 12, color: "#187342" }}>{formatPrice(getProductPrice(item))}/{item.unit}</strong>
+                    </div>
+                    <Link href={`/products/${item.id}`} style={{ fontWeight: 700, fontSize: 13, color: "#173322" }}>
+                      {item.name}
+                    </Link>
+                    {canShop && (
+                      <button type="button" className="btn-sm btn-primary" onClick={() => changeQuantity(item, 1)}>
+                        {(cart[item.id] ?? 0) > 0 ? `＋ Thêm nữa (${cart[item.id]})` : "＋ Thêm vào giỏ"}
+                      </button>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
         {reviewMessage && (
           <div role="status" style={{ marginBottom: 10, padding: 8, background: "#eef5e7", borderRadius: 6, fontSize: 12 }}>
             {reviewMessage}
